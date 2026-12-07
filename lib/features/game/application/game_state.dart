@@ -1,0 +1,133 @@
+import '../domain/puzzle.dart';
+
+/// Oyunun nereden açıldığı ve başlıkta ne yazacağı.
+class GameSession {
+  const GameSession({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    this.dailyDate,
+    this.zen = false,
+  });
+
+  final String id;
+  final String title;
+  final String subtitle;
+
+  /// Zen modu: süre, sayaçlar ve anlık hata gösterimi yok.
+  final bool zen;
+
+  /// Günlük/arşiv bulmacasıysa ait olduğu gün.
+  final DateTime? dailyDate;
+}
+
+/// Geri alma için tahtanın bir anlık görüntüsü.
+class GameSnapshot {
+  const GameSnapshot(this.values, this.notes);
+
+  final List<int> values;
+  final List<int> notes;
+}
+
+class GameState {
+  const GameState({
+    required this.session,
+    required this.puzzle,
+    required this.values,
+    required this.notes,
+    required this.selected,
+    required this.notesMode,
+    required this.hintsLeft,
+    required this.elapsedSeconds,
+    required this.paused,
+    required this.mistakes,
+    required this.history,
+    required this.completed,
+  });
+
+  factory GameState.initial(GameSession session, Puzzle puzzle) => GameState(
+    session: session,
+    puzzle: puzzle,
+    values: List.of(puzzle.givens),
+    notes: List.filled(81, 0),
+    selected: -1,
+    notesMode: false,
+    hintsLeft: maxHints,
+    elapsedSeconds: 0,
+    paused: false,
+    mistakes: 0,
+    history: const [],
+    completed: false,
+  );
+
+  static const maxHints = 3;
+
+  final GameSession session;
+  final Puzzle puzzle;
+
+  /// Hücre değerleri (verilenler dahil); 0 = boş.
+  final List<int> values;
+
+  /// Hücre notları bit maskesi olarak: rakam d için (1 << d).
+  final List<int> notes;
+
+  /// Seçili hücre; -1 = seçim yok.
+  final int selected;
+  final bool notesMode;
+  final int hintsLeft;
+  final int elapsedSeconds;
+  final bool paused;
+  final int mistakes;
+  final List<GameSnapshot> history;
+  final bool completed;
+
+  bool isGiven(int i) => puzzle.givens[i] != 0;
+  bool isWrong(int i) => values[i] != 0 && values[i] != puzzle.solution[i];
+  bool get canUndo => history.isNotEmpty;
+  int get filledCount => values.where((v) => v != 0).length;
+  int get selectedValue => selected < 0 ? 0 : values[selected];
+
+  /// Hatalar gösterilsin mi? Zen'de yalnızca tahta dolup çözüm tutmadığında.
+  bool showErrors({required bool setting}) =>
+      session.zen ? filledCount == 81 && !completed : setting;
+
+  /// [digit] rakamından kaç tane daha doğru yerleştirilmesi gerektiği.
+  int remaining(int digit) {
+    var placed = 0;
+    for (var i = 0; i < 81; i++) {
+      if (values[i] == digit && puzzle.solution[i] == digit) placed++;
+    }
+    return 9 - placed;
+  }
+
+  List<int> notesOf(int i) => [
+    for (var d = 1; d <= 9; d++)
+      if (notes[i] & (1 << d) != 0) d,
+  ];
+
+  GameState copyWith({
+    List<int>? values,
+    List<int>? notes,
+    int? selected,
+    bool? notesMode,
+    int? hintsLeft,
+    int? elapsedSeconds,
+    bool? paused,
+    int? mistakes,
+    List<GameSnapshot>? history,
+    bool? completed,
+  }) => GameState(
+    session: session,
+    puzzle: puzzle,
+    values: values ?? this.values,
+    notes: notes ?? this.notes,
+    selected: selected ?? this.selected,
+    notesMode: notesMode ?? this.notesMode,
+    hintsLeft: hintsLeft ?? this.hintsLeft,
+    elapsedSeconds: elapsedSeconds ?? this.elapsedSeconds,
+    paused: paused ?? this.paused,
+    mistakes: mistakes ?? this.mistakes,
+    history: history ?? this.history,
+    completed: completed ?? this.completed,
+  );
+}
