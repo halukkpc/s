@@ -8,14 +8,19 @@ import '../../core/widgets/square_toggle.dart';
 import '../game/domain/difficulty.dart';
 import '../game/presentation/game_launcher.dart';
 
-Future<void> showNewGameSheet(BuildContext context, WidgetRef ref) {
+/// [replaceConfirmed]: yarım oyunun silineceği zaten onaylandıysa tekrar sorulmaz.
+Future<void> showNewGameSheet(
+  BuildContext context,
+  WidgetRef ref, {
+  bool replaceConfirmed = false,
+}) {
   var zen = false;
 
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (sheetContext) => StatefulBuilder(
       builder: (sheetContext, setSheetState) => SafeArea(
@@ -25,16 +30,23 @@ Future<void> showNewGameSheet(BuildContext context, WidgetRef ref) {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Yeni oyun', style: AppText.heading(26)),
+              Text('Yeni oyun', style: AppText.title(26)),
               const SizedBox(height: 4),
-              Text('Bir zorluk seviyesi seç', style: AppText.mono(12)),
+              Text(
+                'Bir zorluk seviyesi seç',
+                style: AppText.body(
+                  15,
+                  weight: FontWeight.w500,
+                  color: AppColors.inkSoft,
+                ),
+              ),
               const SizedBox(height: 14),
-              const Rule(),
+              Rule(),
               _ZenRow(
                 value: zen,
                 onChanged: (v) => setSheetState(() => zen = v),
               ),
-              const Rule(thickness: 1.5),
+              Rule(),
               for (final d in Difficulty.values)
                 Semantics(
                   button: true,
@@ -42,21 +54,34 @@ Future<void> showNewGameSheet(BuildContext context, WidgetRef ref) {
                     behavior: HitTestBehavior.opaque,
                     onTap: () {
                       Navigator.of(sheetContext).pop();
-                      GameLauncher.openNew(context, ref, d, zen: zen);
+                      GameLauncher.openNew(
+                        context,
+                        ref,
+                        d,
+                        zen: zen,
+                        replaceConfirmed: replaceConfirmed,
+                      );
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 15),
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         border: Border(
-                          bottom: BorderSide(color: AppColors.ink, width: 1),
+                          bottom: BorderSide(color: AppColors.cardBorder),
                         ),
                       ),
                       child: Row(
                         children: [
                           Expanded(
-                            child: Text(d.label, style: AppText.heading(20)),
+                            child: Text(
+                              d.label,
+                              style: AppText.body(18, weight: FontWeight.w600),
+                            ),
                           ),
-                          const Icon(Icons.arrow_forward, size: 20),
+                          Icon(
+                            Icons.chevron_right,
+                            size: 26,
+                            color: AppColors.navy,
+                          ),
                         ],
                       ),
                     ),
@@ -91,7 +116,7 @@ class _ZenRow extends StatelessWidget {
                 children: [
                   Text(
                     'Zen modu',
-                    style: AppText.body(19, weight: FontWeight.w600),
+                    style: AppText.body(18, weight: FontWeight.w600),
                   ),
                   const SizedBox(height: 2),
                   Text(

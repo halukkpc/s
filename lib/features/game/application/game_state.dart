@@ -1,3 +1,4 @@
+import '../domain/hints.dart';
 import '../domain/puzzle.dart';
 
 /// Oyunun nereden açıldığı ve başlıkta ne yazacağı.
@@ -43,6 +44,8 @@ class GameState {
     required this.mistakes,
     required this.history,
     required this.completed,
+    this.brush = 0,
+    this.pendingHint,
   });
 
   factory GameState.initial(GameSession session, Puzzle puzzle) => GameState(
@@ -81,6 +84,15 @@ class GameState {
   final List<GameSnapshot> history;
   final bool completed;
 
+  /// Sabitlenen rakam (önce rakam, sonra hücre modu); 0 = yok.
+  final int brush;
+
+  /// Açıklaması gösterilen ama henüz yazılmamış ipucu.
+  final HintStep? pendingHint;
+
+  /// Tahtada vurgulanacak rakam: sabit rakam, yoksa seçili hücredeki.
+  int get focusDigit => brush != 0 ? brush : selectedValue;
+
   bool isGiven(int i) => puzzle.givens[i] != 0;
   bool isWrong(int i) => values[i] != 0 && values[i] != puzzle.solution[i];
   bool get canUndo => history.isNotEmpty;
@@ -116,6 +128,9 @@ class GameState {
     int? mistakes,
     List<GameSnapshot>? history,
     bool? completed,
+    int? brush,
+    HintStep? pendingHint,
+    bool clearHint = false,
   }) => GameState(
     session: session,
     puzzle: puzzle,
@@ -129,5 +144,7 @@ class GameState {
     mistakes: mistakes ?? this.mistakes,
     history: history ?? this.history,
     completed: completed ?? this.completed,
+    brush: brush ?? this.brush,
+    pendingHint: clearHint ? null : pendingHint ?? this.pendingHint,
   );
 }

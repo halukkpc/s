@@ -20,18 +20,22 @@ class AppNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        border: const Border(top: BorderSide(color: AppColors.ink, width: 3)),
+        color: AppColors.card,
+        border: Border(top: BorderSide(color: AppColors.cardBorder)),
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 68,
-          child: Row(
-            children: [
-              for (var i = 0; i < _items.length; i++)
-                Expanded(child: _item(i, _items[i].$1, _items[i].$2)),
-            ],
+        // Sabit yükseklikli çubuk: etiketler en çok %120 büyür.
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.2,
+          child: SizedBox(
+            height: 72,
+            child: Row(
+              children: [
+                for (var i = 0; i < _items.length; i++)
+                  Expanded(child: _item(i, _items[i].$1, _items[i].$2)),
+              ],
+            ),
           ),
         ),
       ),
@@ -40,7 +44,7 @@ class AppNavBar extends StatelessWidget {
 
   Widget _item(int index, IconData icon, String label) {
     final selected = index == currentIndex;
-    final color = selected ? AppColors.ink : AppColors.muted;
+    final color = selected ? AppColors.navy : AppColors.muted;
     return Semantics(
       button: true,
       selected: selected,
@@ -50,13 +54,24 @@ class AppNavBar extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 26, color: color),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 56,
+              height: 30,
+              decoration: BoxDecoration(
+                color: selected ? AppColors.navySoft : Colors.transparent,
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Icon(icon, size: 22, color: color),
+            ),
             const SizedBox(height: 4),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: AppText.body(
-                13,
-                weight: selected ? FontWeight.w700 : FontWeight.w500,
+                12.5,
+                weight: selected ? FontWeight.w600 : FontWeight.w500,
                 color: color,
               ),
             ),

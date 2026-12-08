@@ -17,3 +17,17 @@ abstract final class Sudoku {
     growable: false,
   );
 }
+
+/// Bir hücrenin satır, sütun ve kutusundaki hücreler (kendisi dahil).
+List<List<int>> unitsOf(int i) {
+  final r = Sudoku.row(i), c = Sudoku.col(i);
+  final br = r ~/ 3 * 3, bc = c ~/ 3 * 3;
+  return [
+    [for (var k = 0; k < 9; k++) r * 9 + k],
+    [for (var k = 0; k < 9; k++) k * 9 + c],
+    [
+      for (var dr = 0; dr < 3; dr++)
+        for (var dc = 0; dc < 3; dc++) (br + dr) * 9 + bc + dc,
+    ],
+  ];
+}

@@ -17,12 +17,22 @@ class GameActionBar extends ConsumerWidget {
     final c = ref.read(gameControllerProvider.notifier);
     final locked = game.paused || game.completed;
 
+    final hint = game.pendingHint;
+    if (hint != null && !locked) {
+      return _HintCard(
+        reason: hint.reason,
+        onWrite: c.revealHint,
+        onClose: c.dismissHint,
+      );
+    }
+
     return Container(
       height: height,
-      decoration: const BoxDecoration(
-        border: Border.symmetric(
-          horizontal: BorderSide(color: AppColors.ink, width: 1.2),
-        ),
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.cardBorder),
       ),
       child: Row(
         children: [
@@ -31,22 +41,14 @@ class GameActionBar extends ConsumerWidget {
             label: 'Geri al',
             onTap: !locked && game.canUndo ? c.undo : null,
           ),
-          const VerticalDivider(
-            width: 1.2,
-            thickness: 1.2,
-            color: AppColors.ink,
-          ),
+          const SizedBox(width: 5),
           _ActionButton(
             icon: Icons.edit_outlined,
             label: game.notesMode ? 'Not açık' : 'Not kapalı',
             active: game.notesMode,
             onTap: locked ? null : c.toggleNotes,
           ),
-          const VerticalDivider(
-            width: 1.2,
-            thickness: 1.2,
-            color: AppColors.ink,
-          ),
+          const SizedBox(width: 5),
           _ActionButton(
             icon: Icons.lightbulb_outline,
             label: 'İpucu (${game.hintsLeft})',
@@ -73,7 +75,11 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = onTap == null ? AppColors.disabled : AppColors.ink;
+    final color = active
+        ? AppColors.onInk.withValues(alpha: onTap == null ? 0.6 : 1)
+        : onTap == null
+        ? AppColors.disabled
+        : AppColors.navy;
     return Expanded(
       child: Semantics(
         button: true,
@@ -82,19 +88,23 @@ class _ActionButton extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: ColoredBox(
-            color: active ? AppColors.cell : Colors.transparent,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            decoration: BoxDecoration(
+              color: active ? AppColors.navy : Colors.transparent,
+              borderRadius: BorderRadius.circular(13),
+            ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 24, color: color),
-                const SizedBox(height: 6),
+                Icon(icon, size: 22, color: color),
+                const SizedBox(height: 4),
                 Text(
                   label,
                   maxLines: 1,
                   style: AppText.body(
-                    13.5,
-                    weight: FontWeight.w700,
+                    13,
+                    weight: FontWeight.w600,
                     color: color,
                   ),
                 ),
@@ -102,6 +112,82 @@ class _ActionButton extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// İpucunun nedeni; "Yaz" rakamı hücreye yazar. İşlem çubuğuyla aynı
+/// yükseklikte, böylece tahta yerinden oynamaz.
+class _HintCard extends StatelessWidget {
+  const _HintCard({
+    required this.reason,
+    required this.onWrite,
+    required this.onClose,
+  });
+
+  final String reason;
+  final VoidCallback onWrite;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: GameActionBar.height,
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: AppColors.navySoft,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.lightbulb_outline, size: 22, color: AppColors.navy),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                reason,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.body(
+                  13,
+                  weight: FontWeight.w500,
+                  color: AppColors.ink,
+                  height: 1.3,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Material(
+            color: AppColors.navy,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: onWrite,
+              child: SizedBox(
+                width: 58,
+                height: 44,
+                child: Center(
+                  child: Text(
+                    'Yaz',
+                    style: AppText.body(
+                      15,
+                      weight: FontWeight.w600,
+                      color: AppColors.onInk,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Kapat',
+            onPressed: onClose,
+            icon: Icon(Icons.close, size: 20, color: AppColors.navy),
+          ),
+        ],
       ),
     );
   }

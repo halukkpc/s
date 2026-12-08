@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 
-/// Tasarımdaki köşeli aç/kapa anahtarı.
+/// Yuvarlak aç/kapa anahtarı; açıkken lacivert.
 class SquareToggle extends StatelessWidget {
   const SquareToggle({super.key, required this.value, required this.onChanged});
 
@@ -19,23 +19,29 @@ class SquareToggle extends StatelessWidget {
         onTap: () => onChanged(!value),
         child: AnimatedContainer(
           duration: _duration,
-          width: 52,
+          width: 50,
           height: 30,
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
-            color: value ? AppColors.ink : Colors.transparent,
-            border: Border.all(color: AppColors.ink, width: 2),
-            borderRadius: BorderRadius.circular(5),
+            color: value ? AppColors.navy : AppColors.cardBorder,
+            borderRadius: BorderRadius.circular(99),
           ),
           child: AnimatedAlign(
             duration: _duration,
             alignment: value ? Alignment.centerRight : Alignment.centerLeft,
             child: Container(
-              width: 20,
-              height: 20,
+              width: 24,
+              height: 24,
               decoration: BoxDecoration(
-                color: value ? AppColors.onInk : AppColors.ink,
-                borderRadius: BorderRadius.circular(2),
+                color: AppColors.knob,
+                shape: BoxShape.circle,
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x22000000),
+                    blurRadius: 2,
+                    offset: Offset(0, 1),
+                  ),
+                ],
               ),
             ),
           ),

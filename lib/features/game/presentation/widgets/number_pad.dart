@@ -24,22 +24,47 @@ class NumberPad extends ConsumerWidget {
 
     Widget digit(int d) {
       final left = game.remaining(d);
+      final enabled = !locked && (zen || left > 0);
+      final active = game.brush == d;
       return _PadKey(
-        semanticsLabel: zen ? '$d' : '$d, $left kaldı',
-        onTap: locked || (!zen && left == 0) ? null : () => c.input(d),
+        semanticsLabel: [
+          '$d',
+          if (!zen) left == 0 ? 'tamamlandı' : '$left kaldı',
+          if (active) 'sabit',
+        ].join(', '),
+        active: active,
+        // Sabit rakam varken başka rakama dokunmak sabitlemeyi ona taşır.
+        onTap: !enabled
+            ? null
+            : game.brush != 0
+            ? () => c.toggleBrush(d)
+            : () => c.input(d),
+        onLongPress: enabled ? () => c.toggleBrush(d) : null,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
               '$d',
-              style: AppText.digit(zen ? 30 : 28, weight: FontWeight.w500),
+              style: AppText.digit(
+                zen ? 28 : 26,
+                weight: FontWeight.w500,
+                color: active ? AppColors.onInk : AppColors.navy,
+              ),
             ),
             if (!zen) ...[
-              const SizedBox(height: 3),
-              Text(
-                '$left kaldı',
-                style: AppText.mono(9.5, color: AppColors.muted),
-              ),
+              const SizedBox(height: 4),
+              // Dokuzu da yerleşen rakamın tuşu soluk ve kilitli; altında tik.
+              if (left == 0)
+                Icon(Icons.check, size: 12, color: AppColors.navy)
+              else
+                Text(
+                  '$left kaldı',
+                  style: AppText.body(
+                    10.5,
+                    color: active ? AppColors.onInk : AppColors.muted,
+                    height: 1,
+                  ),
+                ),
             ],
           ],
         ),
@@ -48,13 +73,21 @@ class NumberPad extends ConsumerWidget {
 
     final erase = _PadKey(
       semanticsLabel: 'Sil',
+      tonal: true,
       onTap: locked ? null : c.erase,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.backspace_outlined, size: 22),
+          Icon(Icons.backspace_outlined, size: 22, color: AppColors.navy),
           const SizedBox(height: 4),
-          Text('Sil', style: AppText.body(13, weight: FontWeight.w700)),
+          Text(
+            'Sil',
+            style: AppText.body(
+              13,
+              weight: FontWeight.w600,
+              color: AppColors.navy,
+            ),
+          ),
         ],
       ),
     );
@@ -83,30 +116,54 @@ class _PadKey extends StatelessWidget {
     required this.child,
     required this.onTap,
     required this.semanticsLabel,
+    this.onLongPress,
+    this.tonal = false,
+    this.active = false,
   });
 
   final Widget child;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final String semanticsLabel;
+
+  /// Açık lacivert zeminli tuş (Sil).
+  final bool tonal;
+
+  /// Sabitlenmiş rakam: dolu lacivert.
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
       enabled: onTap != null,
+      selected: active,
       label: semanticsLabel,
+      onLongPressHint: onLongPress == null
+          ? null
+          : active
+          ? 'Sabitlemeyi kaldır'
+          : 'Rakamı sabitle',
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Opacity(
           opacity: onTap == null ? 0.35 : 1,
-          child: Container(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
             height: NumberPad._keyHeight,
             decoration: BoxDecoration(
-              color: AppColors.cell,
-              border: Border.all(color: AppColors.ink, width: 2),
-              borderRadius: BorderRadius.circular(6),
+              color: active
+                  ? AppColors.navy
+                  : tonal
+                  ? AppColors.navySoft
+                  : AppColors.card,
+              border: tonal || active
+                  ? null
+                  : Border.all(color: AppColors.cardBorder),
+              borderRadius: BorderRadius.circular(14),
             ),
             child: child,
           ),

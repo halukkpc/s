@@ -6,14 +6,15 @@ import '../theme/app_colors.dart';
 
 /// Izgara iç çizgileri; her [boxEvery] çizgide bir kalın çizgi.
 class GridLinesPainter extends CustomPainter {
-  const GridLinesPainter({
+  GridLinesPainter({
     required this.divisions,
     this.boxEvery = 3,
-    this.thinColor = AppColors.gridLine,
-    this.thickColor = AppColors.ink,
+    Color? thinColor,
+    Color? thickColor,
     this.thinWidth = 1,
     this.thickWidth = 2.5,
-  });
+  }) : thinColor = thinColor ?? AppColors.gridLine,
+       thickColor = thickColor ?? AppColors.ink;
 
   final int divisions;
   final int boxEvery;
@@ -57,13 +58,13 @@ class GridLinesPainter extends CustomPainter {
 
 /// Kesikli, köşeleri yuvarlak çerçeve ("Kaçırıldı" günleri).
 class DashedBorderPainter extends CustomPainter {
-  const DashedBorderPainter({
-    this.color = AppColors.ink,
+  DashedBorderPainter({
+    Color? color,
     this.strokeWidth = 1.5,
     this.radius = 5,
     this.dash = 4,
     this.gap = 3,
-  });
+  }) : color = color ?? AppColors.ink;
 
   final Color color;
   final double strokeWidth;

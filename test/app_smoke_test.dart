@@ -32,20 +32,20 @@ void main() {
     );
     await settle();
 
-    expect(find.text('SUDOKU'), findsOneWidget);
+    expect(find.byTooltip('Önceki hafta'), findsOneWidget);
     expect(find.text('Başla'), findsOneWidget);
 
     await tester.tap(find.text('Arşiv'));
     await settle();
-    expect(find.text('ARŞİV'), findsOneWidget);
+    expect(find.text('Arşiv'), findsNWidgets(2)); // menü + başlık
 
     await tester.tap(find.text('İstatistik'));
     await settle();
-    expect(find.text('İSTATİSTİK'), findsOneWidget);
+    expect(find.text('İstatistik'), findsNWidgets(2));
 
     await tester.tap(find.text('Ayarlar'));
     await settle();
-    expect(find.text('AYARLAR'), findsOneWidget);
+    expect(find.text('Ayarlar'), findsNWidgets(2));
   });
 
   testWidgets('Yeni oyun menüsünden Zen oyunu açılır, sayaçlar gizlidir', (
@@ -76,7 +76,7 @@ void main() {
     await settle();
     await tester.tap(find.text('Zen modu'));
     await settle();
-    await tester.tap(find.text('Orta'));
+    await tester.tap(find.text('Orta').last);
     await settle();
 
     expect(find.text('Zen modu · Orta'), findsOneWidget);

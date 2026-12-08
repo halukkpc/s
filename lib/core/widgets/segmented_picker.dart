@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 
-/// Çerçeveli segment seçici; seçili parça siyah dolgulu.
+/// Segment seçici; seçili parça lacivert dolgulu.
 class SegmentedPicker<T> extends StatelessWidget {
   const SegmentedPicker({
     super.key,
@@ -25,11 +25,11 @@ class SegmentedPicker<T> extends StatelessWidget {
     return Container(
       height: height,
       decoration: BoxDecoration(
-        border: Border.all(color: AppColors.ink, width: 2),
-        borderRadius: BorderRadius.circular(6),
+        color: AppColors.navySoft,
+        borderRadius: BorderRadius.circular(14),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(14),
         child: Row(
           children: [
             for (final v in values)
@@ -42,7 +42,13 @@ class SegmentedPicker<T> extends StatelessWidget {
                     onTap: () => onChanged(v),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 150),
-                      color: v == selected ? AppColors.ink : AppColors.cell,
+                      decoration: BoxDecoration(
+                        color: v == selected
+                            ? AppColors.navy
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      margin: const EdgeInsets.all(3),
                       alignment: Alignment.center,
                       child: itemBuilder(context, v, v == selected),
                     ),

@@ -1,9 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Bugünün tarihi (saat bilgisi olmadan). Testlerde override edilebilir.
-final todayProvider = Provider<DateTime>(
-  (ref) => TrDate.dateOnly(DateTime.now()),
-);
+///
+/// Gece yarısı kendini yeniler. Uygulama arka plandayken zamanlayıcı
+/// çalışmayabileceği için uygulama öne gelince de yenilenir (bkz. MainShell).
+final todayProvider = Provider<DateTime>((ref) {
+  final now = DateTime.now();
+  final tomorrow = DateTime(now.year, now.month, now.day + 1);
+  final timer = Timer(tomorrow.difference(now), ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  return TrDate.dateOnly(now);
+});
 
 abstract final class TrDate {
   static const months = [

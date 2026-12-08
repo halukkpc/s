@@ -1,20 +1,65 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/tr_date.dart';
 import '../domain/difficulty.dart';
+import '../domain/generator.dart';
 import '../domain/puzzle.dart';
 
-/// Bulmaca kaynağı. Üretici/sunucu hazır olduğunda yeni bir uygulamasıyla
-/// [puzzleRepositoryProvider] değiştirilir; ekranlar bu arayüzü kullanır.
+/// Bulmaca kaynağı; ekranlar bu arayüzü kullanır.
 abstract interface class PuzzleRepository {
   Puzzle daily(DateTime date);
   Puzzle random(Difficulty difficulty);
 }
 
 final puzzleRepositoryProvider = Provider<PuzzleRepository>(
-  (ref) => const SamplePuzzleRepository(),
+  (ref) => GeneratedPuzzleRepository(),
 );
 
-/// Geçici kaynak: her istekte tasarımdaki örnek bulmacayı döndürür.
+/// Cihazda üretilen bulmacalar. Günlük bulmaca tarihten türetilen tohumla
+/// üretilir: aynı gün herkes için ve her açılışta aynı, günden güne farklı.
+class GeneratedPuzzleRepository implements PuzzleRepository {
+  GeneratedPuzzleRepository({Random? random}) : _random = random ?? Random();
+
+  final Random _random;
+
+  /// Ana ekran her karede sorduğu için günlükler bir kez üretilir.
+  final _daily = <String, Puzzle>{};
+
+  /// Hafta boyunca zorluk artar: pazartesi kolay, pazar uzman.
+  static Difficulty dailyDifficulty(DateTime date) => switch (date.weekday) {
+    DateTime.monday || DateTime.tuesday => Difficulty.easy,
+    DateTime.wednesday || DateTime.thursday => Difficulty.medium,
+    DateTime.friday || DateTime.saturday => Difficulty.hard,
+    _ => Difficulty.expert,
+  };
+
+  @override
+  Puzzle daily(DateTime date) {
+    final key = TrDate.key(date);
+    return _daily.putIfAbsent(
+      key,
+      () => generatePuzzle(
+        id: 'daily-$key',
+        seed: date.year * 10000 + date.month * 100 + date.day,
+        difficulty: dailyDifficulty(date),
+      ),
+    );
+  }
+
+  @override
+  Puzzle random(Difficulty difficulty) {
+    final seed = _random.nextInt(1 << 31);
+    return generatePuzzle(
+      id: 'gen-${difficulty.name}-$seed',
+      seed: seed,
+      difficulty: difficulty,
+    );
+  }
+}
+
+/// Testler için sabit kaynak: her istekte aynı örnek bulmacayı döndürür.
 class SamplePuzzleRepository implements PuzzleRepository {
   const SamplePuzzleRepository();
 

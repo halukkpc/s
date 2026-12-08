@@ -76,44 +76,52 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
 
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ScreenHeader(
-              title: 'ARŞİV',
+              title: 'Arşiv',
               trailing: '$solvedCount/$pastDays gün çözüldü',
             ),
             const SizedBox(height: 20),
-            Row(
-              children: [
-                _NavSquare(
-                  icon: Icons.chevron_left,
-                  tooltip: 'Önceki ay',
-                  onTap: canGoBack ? () => _changeMonth(-1) : null,
-                ),
-                Expanded(
-                  child: Text(
-                    '${TrDate.monthName(_month.month)} ${_month.year}',
-                    textAlign: TextAlign.center,
-                    style: AppText.heading(26),
+            AppCard(
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      _NavSquare(
+                        icon: Icons.chevron_left,
+                        tooltip: 'Önceki ay',
+                        onTap: canGoBack ? () => _changeMonth(-1) : null,
+                      ),
+                      Expanded(
+                        child: Text(
+                          '${TrDate.monthName(_month.month)} ${_month.year}',
+                          textAlign: TextAlign.center,
+                          style: AppText.title(22),
+                        ),
+                      ),
+                      _NavSquare(
+                        icon: Icons.chevron_right,
+                        tooltip: 'Sonraki ay',
+                        onTap: isCurrentMonth ? null : () => _changeMonth(1),
+                      ),
+                    ],
                   ),
-                ),
-                _NavSquare(
-                  icon: Icons.chevron_right,
-                  tooltip: 'Sonraki ay',
-                  onTap: isCurrentMonth ? null : () => _changeMonth(1),
-                ),
-              ],
+                  const SizedBox(height: 20),
+                  _calendar(today, records),
+                  const SizedBox(height: 18),
+                  const _Legend(),
+                ],
+              ),
             ),
-            const SizedBox(height: 20),
-            _calendar(today, records),
-            const SizedBox(height: 18),
-            const _Legend(),
-            const SizedBox(height: 22),
-            const Rule(),
-            const SizedBox(height: 16),
-            if (_selected != null) _details(_selected!, today, records),
+            if (_selected != null) ...[
+              const SizedBox(height: 16),
+              AppCard(child: _details(_selected!, today, records)),
+            ],
           ],
         ),
       ),
@@ -131,7 +139,7 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
     final leading = DateTime(_month.year, _month.month).weekday - 1;
     final days = TrDate.daysInMonth(_month.year, _month.month);
     final rows = ((leading + days) / 7).ceil();
-    const gap = 6.0;
+    const gap = 4.0;
 
     return Column(
       children: [
@@ -143,13 +151,17 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
                 child: Text(
                   TrDate.weekdaysShort[i],
                   textAlign: TextAlign.center,
-                  style: AppText.mono(12),
+                  style: AppText.body(
+                    13,
+                    weight: FontWeight.w500,
+                    color: AppColors.inkSoft,
+                  ),
                 ),
               ),
             ],
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 10),
         for (var r = 0; r < rows; r++)
           Padding(
             padding: const EdgeInsets.only(bottom: gap),
@@ -214,26 +226,29 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
               child: Text(
-                '${TrDate.dayMonth(date)} ${TrDate.weekday(date)}',
-                style: AppText.heading(24),
+                TrDate.weekday(date),
+                style: AppText.body(
+                  15,
+                  weight: FontWeight.w500,
+                  color: AppColors.inkSoft,
+                ),
               ),
             ),
-            Text(
-              puzzle.difficulty.label,
-              style: AppText.mono(13, color: AppColors.ink),
-            ),
+            const SizedBox(width: 12),
+            Pill(puzzle.difficulty.label),
           ],
         ),
+        const SizedBox(height: 6),
+        Text(TrDate.dayMonth(date), style: AppText.title(28)),
         const SizedBox(height: 10),
         Text(
           message,
           style: AppText.body(15.5, color: AppColors.inkSoft, height: 1.5),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 20),
         PrimaryButton(
           label: inProgress ? 'Devam et' : label,
           onPressed: () => GameLauncher.openDaily(context, ref, date),
@@ -256,19 +271,23 @@ class _NavSquare extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = onTap == null ? AppColors.disabled : AppColors.ink;
+    final enabled = onTap != null;
     return Tooltip(
       message: tooltip,
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          width: 44,
-          height: 44,
+          width: 40,
+          height: 40,
           decoration: BoxDecoration(
-            border: Border.all(color: color, width: 2),
-            borderRadius: BorderRadius.circular(6),
+            color: enabled ? AppColors.navySoft : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(icon, color: color, size: 24),
+          child: Icon(
+            icon,
+            color: enabled ? AppColors.navy : AppColors.disabled,
+            size: 24,
+          ),
         ),
       ),
     );
@@ -288,56 +307,61 @@ class _DayCell extends StatelessWidget {
   final bool selected;
   final VoidCallback? onTap;
 
+  static final _radius = BorderRadius.circular(10);
+
   @override
   Widget build(BuildContext context) {
-    final textColor = switch (status) {
-      DayStatus.solved => AppColors.onInk,
-      DayStatus.future => AppColors.muted,
-      _ => AppColors.ink,
-    };
+    final textColor = selected
+        ? AppColors.onInk
+        : switch (status) {
+            DayStatus.solved => AppColors.navy,
+            DayStatus.future => AppColors.faint,
+            _ => AppColors.ink,
+          };
 
     final content = FittedBox(
       fit: BoxFit.scaleDown,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '$day',
-            style: AppText.mono(15, weight: FontWeight.w600, color: textColor),
-          ),
-          if (status == DayStatus.solved)
-            Text('✓', style: AppText.body(11, color: textColor, height: 1.1)),
-          if (status == DayStatus.today)
-            Text(
-              'bugün',
-              style: AppText.mono(9, weight: FontWeight.w600, color: textColor),
-            ),
-        ],
+      child: Text(
+        '$day',
+        style: AppText.body(
+          16,
+          weight: status == DayStatus.future
+              ? FontWeight.w400
+              : FontWeight.w600,
+          color: textColor,
+          height: 1,
+        ),
       ),
     );
 
-    final inner = switch (status) {
-      DayStatus.missed => CustomPaint(
-        painter: const DashedBorderPainter(),
+    final Widget cell;
+    if (status == DayStatus.missed && !selected) {
+      cell = CustomPaint(
+        painter: DashedBorderPainter(
+          color: AppColors.muted,
+          strokeWidth: 1.2,
+          radius: 10,
+        ),
         child: Center(child: content),
-      ),
-      _ => Container(
+      );
+    } else {
+      cell = AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: status == DayStatus.solved ? AppColors.ink : null,
-          border: switch (status) {
-            DayStatus.today => Border.all(color: AppColors.accent, width: 2),
-            DayStatus.future => Border.all(
-              color: AppColors.futureBorder,
-              width: 1.5,
-            ),
-            _ => null,
-          },
-          borderRadius: BorderRadius.circular(5),
+          color: selected
+              ? AppColors.navy
+              : status == DayStatus.solved
+              ? AppColors.navySoft
+              : null,
+          border: status == DayStatus.today && !selected
+              ? Border.all(color: AppColors.navy, width: 2)
+              : null,
+          borderRadius: _radius,
         ),
         child: content,
-      ),
-    };
+      );
+    }
 
     return Semantics(
       button: onTap != null,
@@ -347,16 +371,7 @@ class _DayCell extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(2.5),
-          decoration: selected
-              ? BoxDecoration(
-                  border: Border.all(color: AppColors.ink, width: 2.5),
-                  borderRadius: BorderRadius.circular(7),
-                )
-              : null,
-          child: inner,
-        ),
+        child: cell,
       ),
     );
   }
@@ -377,30 +392,31 @@ class _Legend extends StatelessWidget {
     Widget item(Widget swatch, String label) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox.square(dimension: 16, child: swatch),
+        SizedBox.square(dimension: 14, child: swatch),
         const SizedBox(width: 8),
         Text(label, style: AppText.body(14, color: AppColors.inkSoft)),
       ],
     );
 
     return Wrap(
-      spacing: 22,
+      spacing: 20,
       runSpacing: 8,
       children: [
         item(
           DecoratedBox(
             decoration: BoxDecoration(
-              color: AppColors.ink,
-              borderRadius: BorderRadius.circular(2),
+              color: AppColors.navySoft,
+              borderRadius: BorderRadius.circular(4),
             ),
           ),
           'Çözüldü',
         ),
         item(
-          const CustomPaint(
+          CustomPaint(
             painter: DashedBorderPainter(
+              color: AppColors.muted,
               strokeWidth: 1.2,
-              radius: 2,
+              radius: 4,
               dash: 3,
               gap: 2,
             ),
@@ -410,8 +426,8 @@ class _Legend extends StatelessWidget {
         item(
           DecoratedBox(
             decoration: BoxDecoration(
-              border: Border.all(color: AppColors.accent, width: 2),
-              borderRadius: BorderRadius.circular(2),
+              border: Border.all(color: AppColors.navy, width: 2),
+              borderRadius: BorderRadius.circular(4),
             ),
           ),
           'Bugün',

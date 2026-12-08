@@ -5,7 +5,7 @@ import '../theme/app_text.dart';
 import 'painters.dart';
 
 /// Ana sayfadaki küçük, dokunulmayan tahta önizlemesi.
-/// Verilen rakamlar siyah, oyuncunun yazdıkları kırmızı.
+/// Verilen rakamlar koyu, oyuncunun yazdıkları lacivert.
 class MiniBoard extends StatelessWidget {
   const MiniBoard({
     super.key,
@@ -18,7 +18,7 @@ class MiniBoard extends StatelessWidget {
   final List<int> values;
   final List<int> givens;
 
-  static const _border = 2.5;
+  static const _border = 2.0;
 
   @override
   Widget build(BuildContext context) {
@@ -27,28 +27,24 @@ class MiniBoard extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: AppColors.cell,
-        border: Border.all(color: AppColors.ink, width: _border),
-        borderRadius: BorderRadius.circular(5),
+        color: AppColors.card,
+        border: Border.all(color: AppColors.boardFrame, width: _border),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(3),
-        child: CustomPaint(
-          foregroundPainter: const GridLinesPainter(
-            divisions: 9,
-            thinWidth: 0.8,
-            thickWidth: 2,
-          ),
-          child: Column(
-            children: [
-              for (var r = 0; r < 9; r++)
-                Row(
-                  children: [
-                    for (var c = 0; c < 9; c++) _cell(r * 9 + c, cell),
-                  ],
-                ),
-            ],
-          ),
+      child: CustomPaint(
+        foregroundPainter: GridLinesPainter(
+          divisions: 9,
+          thinColor: AppColors.gridLine,
+          thickColor: AppColors.boardFrame,
+          thinWidth: 0.8,
+          thickWidth: 2,
+        ),
+        child: Column(
+          children: [
+            for (var r = 0; r < 9; r++)
+              Row(
+                children: [for (var c = 0; c < 9; c++) _cell(r * 9 + c, cell)],
+              ),
+          ],
         ),
       ),
     );
@@ -64,8 +60,9 @@ class MiniBoard extends StatelessWidget {
               child: Text(
                 '$v',
                 style: AppText.digit(
-                  size * 0.5,
-                  color: givens[i] != 0 ? AppColors.ink : AppColors.accent,
+                  size * 0.52,
+                  weight: FontWeight.w400,
+                  color: givens[i] != 0 ? AppColors.ink : AppColors.navy,
                 ),
               ),
             ),

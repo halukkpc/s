@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/widgets/content_column.dart';
+
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/widgets/common.dart';
@@ -33,68 +35,74 @@ class _HowToPlayScreenState extends State<HowToPlayScreen> {
   Widget build(BuildContext context) {
     final isLast = _page == _steps.length - 1;
 
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Kapat',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.arrow_back, size: 26),
-                  ),
-                  const Spacer(),
-                  Text(
-                    'Adım ${_page + 1}/${_steps.length}',
-                    style: AppText.mono(13),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text('NASIL OYNANIR', style: AppText.display(46)),
-              ),
-              const SizedBox(height: 8),
-              const Rule(),
-              Expanded(
-                child: PageView(
-                  controller: _controller,
-                  onPageChanged: (p) => setState(() => _page = p),
-                  children: [for (final s in _steps) _StepView(step: s)],
+    return ContentColumn(
+      child: Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Kapat',
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.arrow_back, size: 26),
+                    ),
+                    const Spacer(),
+                    Text(
+                      'Adım ${_page + 1}/${_steps.length}',
+                      style: AppText.body(
+                        14,
+                        weight: FontWeight.w500,
+                        color: AppColors.inkSoft,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              _Dots(count: _steps.length, current: _page),
-              const SizedBox(height: 28),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlineButton(
-                      label: 'Geri',
-                      onPressed: _page == 0 ? null : () => _go(_page - 1),
-                    ),
+                const SizedBox(height: 18),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text('Nasıl oynanır', style: AppText.title(32)),
+                ),
+                const SizedBox(height: 8),
+                Rule(),
+                Expanded(
+                  child: PageView(
+                    controller: _controller,
+                    onPageChanged: (p) => setState(() => _page = p),
+                    children: [for (final s in _steps) _StepView(step: s)],
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    flex: 2,
-                    child: PrimaryButton(
-                      label: isLast ? 'Başla' : 'İleri',
-                      centered: true,
-                      onPressed: isLast
-                          ? () => Navigator.of(context).maybePop()
-                          : () => _go(_page + 1),
+                ),
+                _Dots(count: _steps.length, current: _page),
+                const SizedBox(height: 28),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlineButton(
+                        label: 'Geri',
+                        onPressed: _page == 0 ? null : () => _go(_page - 1),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-            ],
+                    const SizedBox(width: 16),
+                    Expanded(
+                      flex: 2,
+                      child: PrimaryButton(
+                        label: isLast ? 'Başla' : 'İleri',
+                        centered: true,
+                        onPressed: isLast
+                            ? () => Navigator.of(context).maybePop()
+                            : () => _go(_page + 1),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
           ),
         ),
       ),
@@ -159,7 +167,8 @@ final _steps = [
     title: 'Not al',
     body:
         'Emin olmadığın hücrelere aday rakamları not olarak yaz. '
-        'Not modunu aç, sonra rakamlara dokun.',
+        'Not modunu aç, sonra rakamlara dokun. Aynı rakamı çok yere '
+        'yazacaksan rakama basılı tut: sabitlenir, sonra hücrelere dokun.',
     caption: 'Küçük rakamlar not, büyük rakam cevap.',
     visual: const _CellGrid(
       cellSize: 78,
@@ -198,7 +207,7 @@ class _StepView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 22),
-        Text(step.title, style: AppText.heading(29)),
+        Text(step.title, style: AppText.title(26)),
         const SizedBox(height: 10),
         Text(
           step.body,
@@ -237,11 +246,11 @@ class _CellGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const thin = BorderSide(color: AppColors.gridLine, width: 1);
+    final thin = BorderSide(color: AppColors.gridLine, width: 1);
     return Container(
       decoration: BoxDecoration(
         color: AppColors.cell,
-        border: Border.all(color: AppColors.ink, width: 3),
+        border: Border.all(color: AppColors.boardFrame, width: 2),
         borderRadius: BorderRadius.circular(6),
       ),
       child: ClipRRect(
@@ -294,7 +303,7 @@ class _CellGrid extends StatelessWidget {
         cell.text,
         style: AppText.digit(
           cellSize * 0.5,
-          color: cell.answer ? AppColors.accent : AppColors.ink,
+          color: cell.answer ? AppColors.navy : AppColors.ink,
         ),
       ),
     );
@@ -313,16 +322,22 @@ class _ToolTile extends StatelessWidget {
       width: 92,
       height: 92,
       decoration: BoxDecoration(
-        color: AppColors.cell,
-        border: Border.all(color: AppColors.ink, width: 2),
-        borderRadius: BorderRadius.circular(6),
+        color: AppColors.navySoft,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 28),
+          Icon(icon, size: 28, color: AppColors.navy),
           const SizedBox(height: 8),
-          Text(label, style: AppText.body(13.5, weight: FontWeight.w700)),
+          Text(
+            label,
+            style: AppText.body(
+              13.5,
+              weight: FontWeight.w600,
+              color: AppColors.navy,
+            ),
+          ),
         ],
       ),
     );
@@ -341,15 +356,14 @@ class _Dots extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         for (var i = 0; i < count; i++) ...[
-          if (i > 0) const SizedBox(width: 28),
+          if (i > 0) const SizedBox(width: 12),
           AnimatedContainer(
             duration: const Duration(milliseconds: 200),
-            width: 16,
-            height: 16,
+            width: i == current ? 22 : 8,
+            height: 8,
             decoration: BoxDecoration(
-              color: i == current ? AppColors.ink : Colors.transparent,
-              border: Border.all(color: AppColors.ink, width: 2),
-              borderRadius: BorderRadius.circular(2),
+              color: i == current ? AppColors.navy : AppColors.cardBorder,
+              borderRadius: BorderRadius.circular(99),
             ),
           ),
         ],

@@ -79,6 +79,11 @@ void main() {
     ctrl()
       ..select(2)
       ..hint();
+    // İlk basış nedeni gösterir, hakkı harcar; rakam henüz yazılmaz.
+    expect(state().values[2], 0);
+    expect(state().pendingHint?.digit, 4);
+    expect(state().hintsLeft, GameState.maxHints - 1);
+    ctrl().hint(); // İkinci basış yazar, ek hak harcamaz.
     expect(state().values[2], 4);
     expect(state().hintsLeft, GameState.maxHints - 1);
     expect(state().mistakes, 0);
@@ -90,6 +95,7 @@ void main() {
       ..input(6)
       ..select(2)
       ..hint()
+      ..revealHint()
       ..undo();
     expect(state().values[2], 4);
     expect(state().values[3], 0);
