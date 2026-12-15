@@ -19,8 +19,12 @@ class Rating {
   /// Teknik setimizle sonuna kadar çözülebildi mi?
   final bool solved;
 
-  /// 0 tekliler, 1 kesişimler/çiftler, 2 üçlüler/balıklar, 3 setimizin ötesi.
-  int get tier => solved ? (hardest?.tier ?? 0) : 3;
+  /// En zor tekniğin grubu (bkz. [Technique.tier]); teknik setimizle
+  /// çözülemiyorsa [beyondTier].
+  int get tier => solved ? (hardest?.tier ?? 0) : beyondTier;
+
+  /// Setimizin ötesi: zincirler ya da tahmin gerekir.
+  static const beyondTier = 4;
 
   @override
   String toString() => 'Rating(${hardest?.name}, $score, solved: $solved)';

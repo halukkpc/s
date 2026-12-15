@@ -18,6 +18,14 @@ final List<Finder> finders = [
   (g) => _hiddenSubset(g, 3, Technique.hiddenTriple),
   (g) => _fish(g, 2, Technique.xWing),
   (g) => _fish(g, 3, Technique.swordfish),
+  (g) => _nakedSubset(g, 4, Technique.nakedQuad),
+  (g) => _hiddenSubset(g, 4, Technique.hiddenQuad),
+  (g) => _turbotFish(g, Technique.skyscraper),
+  (g) => _turbotFish(g, Technique.twoStringKite),
+  _xyWing,
+  _xyzWing,
+  _uniqueRectangle,
+  _simpleColoring,
 ];
 
 /// Yalnızca yerleştirme yapan teknikler (tekliler) ve eleme yapanlar.
@@ -307,6 +315,243 @@ Step? _fish(Grid g, int n, Technique t) {
             houses: [for (final b in bases) rowsBase ? b : 9 + b],
           );
         }
+      }
+    }
+  }
+  return null;
+}
+
+bool _sees(int a, int b) =>
+    a != b &&
+    (rowOf(a) == rowOf(b) || colOf(a) == colOf(b) || boxOf(a) == boxOf(b));
+
+/// [d] için güçlü bağlar: d'nin yalnızca iki yerde aday olduğu birimler.
+/// Her bağ (birim, hücre1, hücre2).
+List<(int, int, int)> _strongLinks(Grid g, int d) => [
+  for (var h = 0; h < 27; h++)
+    if (houses[h].where((i) => g.has(i, d)).toList() case [final a, final b])
+      (h, a, b),
+];
+
+/// [a] ve [b]'nin ikisini de gören, d adayı olan hücreler ([skip] hariç).
+List<(int, int)> _seeingBoth(Grid g, int d, int a, int b, List<int> skip) => [
+  for (final i in peers[a])
+    if (!skip.contains(i) && _sees(i, b) && g.has(i, d)) (i, d),
+];
+
+/// Skyscraper: iki paralel çizgide d'nin güçlü bağları; birer uçları aynı
+/// kesen çizgide. 2-String Kite: bir satır ve bir sütun bağı; birer uçları
+/// aynı kutuda. Her ikisinde de diğer iki uçtan biri d olmak zorundadır,
+/// ikisini de gören hücrelerden d silinir.
+Step? _turbotFish(Grid g, Technique t) {
+  final kite = t == Technique.twoStringKite;
+  for (var d = 1; d <= 9; d++) {
+    final links = _strongLinks(g, d).where((l) => l.$1 < 18).toList();
+    for (var x = 0; x < links.length; x++) {
+      for (var y = x + 1; y < links.length; y++) {
+        final (h1, a1, b1) = links[x];
+        final (h2, a2, b2) = links[y];
+        final rows1 = h1 < 9, rows2 = h2 < 9;
+        if (kite ? rows1 == rows2 : rows1 != rows2) continue;
+        for (final (p, q) in [(a1, b1), (b1, a1)]) {
+          for (final (r, s) in [(a2, b2), (b2, a2)]) {
+            // q ve r birbirini görüyor (zayıf bağ); p ve s uçlar.
+            if (q == r || p == s || p == r || q == s) continue;
+            final joined = kite
+                ? boxOf(q) == boxOf(r) && !_sees(p, s)
+                : (rows1 ? colOf(q) == colOf(r) : rowOf(q) == rowOf(r)) &&
+                      (rows1 ? colOf(p) != colOf(s) : rowOf(p) != rowOf(s));
+            if (!joined) continue;
+            final elims = _seeingBoth(g, d, p, s, [p, q, r, s]);
+            if (elims.isNotEmpty) {
+              return Step.eliminate(
+                t,
+                eliminations: elims,
+                digits: 1 << (d - 1),
+                cells: [p, q, r, s],
+                houses: [h1, h2],
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/// XY-Wing: merkez {x,y}, kanatlar {x,z} ve {y,z} merkezi görür; iki kanadı
+/// da gören hücrelerden z silinir.
+Step? _xyWing(Grid g) {
+  final bivalue = [
+    for (var i = 0; i < 81; i++)
+      if (g.values[i] == 0 && popCount(g.cand[i]) == 2) i,
+  ];
+  for (final p in bivalue) {
+    final wings = [
+      for (final w in bivalue)
+        if (_sees(p, w) && popCount(g.cand[w] & g.cand[p]) == 1) w,
+    ];
+    for (var x = 0; x < wings.length; x++) {
+      for (var y = x + 1; y < wings.length; y++) {
+        final a = wings[x], b = wings[y];
+        final z = g.cand[a] & g.cand[b] & ~g.cand[p];
+        if (popCount(z) != 1 || g.cand[a] == g.cand[b]) continue;
+        if ((g.cand[a] | g.cand[b]) & g.cand[p] != g.cand[p]) continue;
+        final d = lowestBit(z) + 1;
+        final elims = _seeingBoth(g, d, a, b, [p, a, b]);
+        if (elims.isNotEmpty) {
+          return Step.eliminate(
+            Technique.xyWing,
+            eliminations: elims,
+            digits: z,
+            cells: [p, a, b],
+            houses: const [],
+          );
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/// XYZ-Wing: merkez {x,y,z}, kanatlar {x,z} ve {y,z} merkezi görür; üçünü
+/// de gören hücrelerden z silinir.
+Step? _xyzWing(Grid g) {
+  for (var p = 0; p < 81; p++) {
+    if (g.values[p] != 0 || popCount(g.cand[p]) != 3) continue;
+    final wings = [
+      for (final w in peers[p])
+        if (g.values[w] == 0 &&
+            popCount(g.cand[w]) == 2 &&
+            g.cand[w] & ~g.cand[p] == 0)
+          w,
+    ];
+    for (var x = 0; x < wings.length; x++) {
+      for (var y = x + 1; y < wings.length; y++) {
+        final a = wings[x], b = wings[y];
+        if (g.cand[a] == g.cand[b]) continue;
+        final z = g.cand[a] & g.cand[b];
+        if (popCount(z) != 1) continue;
+        final d = lowestBit(z) + 1;
+        final elims = [
+          for (final (i, _) in _seeingBoth(g, d, a, b, [p, a, b]))
+            if (_sees(i, p)) (i, d),
+        ];
+        if (elims.isNotEmpty) {
+          return Step.eliminate(
+            Technique.xyzWing,
+            eliminations: elims,
+            digits: z,
+            cells: [p, a, b],
+            houses: const [],
+          );
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/// Benzersiz dikdörtgen (tip 1): iki satır, iki sütun ve tam iki kutuya
+/// yayılan dört boş hücreden üçü yalnızca {a,b} ise, dördüncüden a ve b
+/// silinir; yoksa bulmacanın iki çözümü olurdu. Yalnızca tek çözümlü
+/// bulmacalarda geçerlidir (üretilenlerin hepsi öyle).
+Step? _uniqueRectangle(Grid g) {
+  for (var r1 = 0; r1 < 9; r1++) {
+    for (var r2 = r1 + 1; r2 < 9; r2++) {
+      for (var c1 = 0; c1 < 9; c1++) {
+        for (var c2 = c1 + 1; c2 < 9; c2++) {
+          final corners = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+          if (corners.map(boxOf).toSet().length != 2) continue;
+          if (corners.any((i) => g.values[i] != 0)) continue;
+          final pairs = [
+            for (final i in corners)
+              if (popCount(g.cand[i]) == 2) i,
+          ];
+          if (pairs.length != 3) continue;
+          final mask = g.cand[pairs[0]];
+          if (g.cand[pairs[1]] != mask || g.cand[pairs[2]] != mask) continue;
+          final roof = corners.firstWhere((i) => !pairs.contains(i));
+          if (g.cand[roof] & mask != mask) continue;
+          return Step.eliminate(
+            Technique.uniqueRectangle,
+            eliminations: [for (final d in digitsOf(mask)) (roof, d)],
+            digits: mask,
+            cells: corners,
+            houses: const [],
+          );
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/// Basit boyama: d'nin güçlü bağları iki renkle boyanır; renklerden biri
+/// doğrudur. Aynı renkte iki hücre birbirini görüyorsa o renk yanlıştır
+/// (renk çakışması); iki rengi de gören hücreden d silinir (renk tuzağı).
+Step? _simpleColoring(Grid g) {
+  for (var d = 1; d <= 9; d++) {
+    final links = _strongLinks(g, d);
+    final adj = <int, List<int>>{};
+    for (final (_, a, b) in links) {
+      (adj[a] ??= []).add(b);
+      (adj[b] ??= []).add(a);
+    }
+    final color = <int, int>{};
+    final starts = adj.keys.toList()..sort();
+    for (final start in starts) {
+      if (color.containsKey(start)) continue;
+      // Bileşeni iki renge boya (genişlik öncelikli).
+      final comp = [start];
+      color[start] = 0;
+      for (var k = 0; k < comp.length; k++) {
+        for (final n in adj[comp[k]]!) {
+          if (!color.containsKey(n)) {
+            color[n] = 1 - color[comp[k]]!;
+            comp.add(n);
+          }
+        }
+      }
+      if (comp.length < 4) continue; // daha kısası daha basit tekniklerin işi
+      comp.sort();
+      final on = [
+        for (final i in comp)
+          if (color[i] == 0) i,
+      ];
+      final off = [
+        for (final i in comp)
+          if (color[i] == 1) i,
+      ];
+      for (final side in [on, off]) {
+        final clash = side.any((a) => side.any((b) => _sees(a, b)));
+        if (clash) {
+          return Step.eliminate(
+            Technique.simpleColoring,
+            eliminations: [for (final i in side) (i, d)],
+            digits: 1 << (d - 1),
+            cells: comp,
+            houses: const [],
+          );
+        }
+      }
+      final elims = [
+        for (var i = 0; i < 81; i++)
+          if (g.has(i, d) &&
+              !color.containsKey(i) &&
+              on.any((a) => _sees(i, a)) &&
+              off.any((b) => _sees(i, b)))
+            (i, d),
+      ];
+      if (elims.isNotEmpty) {
+        return Step.eliminate(
+          Technique.simpleColoring,
+          eliminations: elims,
+          digits: 1 << (d - 1),
+          cells: comp,
+          houses: const [],
+        );
       }
     }
   }

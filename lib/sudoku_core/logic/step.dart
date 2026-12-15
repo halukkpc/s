@@ -2,9 +2,10 @@ import 'grid.dart';
 
 /// İnsan çözme teknikleri, çözücünün deneme sırasıyla.
 ///
-/// [tier] seviye grubudur: 0 tekliler, 1 kesişimler ve çiftler, 2 üçlüler ve
-/// balıklar. [se] Sudoku Explainer puanı, [weight] toplam puana katkıdır
-/// (HoDoKu mantığı; başlangıç değerleri, kalibre edilecek).
+/// [tier] seviye grubudur: 0 tekliler, 1 kesişimler ve çiftler, 2 üçlü/dörtlüler
+/// ve balıklar, 3 kanatlar, tek rakamlı desenler ve benzersiz dikdörtgen.
+/// [se] Sudoku Explainer puanı (SE'de karşılığı olmayanlar yaklaşık),
+/// [weight] toplam puana katkıdır (HoDoKu mantığı; başlangıç değerleri).
 enum Technique {
   fullHouse('Son boş hücre', 1.0, 4, 0),
   hiddenSingleBox('Tek yer (kutu)', 1.2, 14, 0),
@@ -17,7 +18,15 @@ enum Technique {
   nakedTriple('Açık üçlü', 3.6, 80, 2),
   hiddenTriple('Gizli üçlü', 4.0, 100, 2),
   xWing('X-Wing', 3.2, 140, 2),
-  swordfish('Swordfish', 3.8, 150, 2);
+  swordfish('Swordfish', 3.8, 150, 2),
+  nakedQuad('Açık dörtlü', 5.0, 120, 2),
+  hiddenQuad('Gizli dörtlü', 5.4, 150, 2),
+  skyscraper('Skyscraper', 4.0, 130, 3),
+  twoStringKite('2-String Kite', 4.1, 150, 3),
+  xyWing('XY-Wing', 4.2, 160, 3),
+  xyzWing('XYZ-Wing', 4.4, 180, 3),
+  uniqueRectangle('Benzersiz dikdörtgen', 4.5, 100, 3),
+  simpleColoring('Basit boyama', 4.5, 150, 3);
 
   const Technique(this.label, this.se, this.weight, this.tier);
 

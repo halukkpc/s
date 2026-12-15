@@ -177,3 +177,20 @@ Her adım ayrı commit; testler her adımda yeşil kalır.
   metin "önce başka hücreler çözülmeli" der (eskiden yanlış olarak "ileri teknik" diyordu).
 - `Rng` yalnızca native (Android) hedefte tekrarlanabilir; web'de 32 bit çarpma farklı
   sonuç verir. Web hedeflenirse `_mix` yeniden yazılmalı.
+
+## 7. Sürüm 4 (2026-12-15)
+
+- Yeni teknikler: Açık/Gizli dörtlü (Zor grubu), Skyscraper, 2-String Kite, XY-Wing,
+  XYZ-Wing, Benzersiz dikdörtgen (tip 1), Basit boyama (renk çakışması ve renk tuzağı)
+  (Uzman grubu). 2000 rastgele bulmacada hiçbir adım çözümle çelişmedi.
+- Gruplar: 0 tekliler, 1 kesişim/çift, 2 üçlü/dörtlü/balık, 3 kanat/desen/UR,
+  4 setin ötesi. Seviyeler: Uzman = grup 3, Kâbus = grup 4 (zincir ya da tahmin
+  gerekir, ≤ 24 ipucu tercih edilir).
+- Ölçüm (1000 tohum, simetrik silme): %64 / %10 / %0,5 / %12 / %13. Üretim süresi
+  (masaüstü JIT, 40 tohum ortalaması): Uzman ~36 ms, Kâbus ~37 ms, Zor ~410 ms
+  (en kötü ~1,8 sn; 40'ta 1 kez sınır doldu ve Orta verildi).
+- İpucu: oyuncu hücreleri farklı sırayla doldurunca benzersiz dikdörtgen gibi desenler
+  kaybolabiliyor ve çözücü takılıyordu (Uzman'da 676 ipucunda 1). Takılınca verililerden
+  yapılan çözümün elemeleri yedek olarak kullanılıyor.
+- Yapılmadı: HoDoKu/Sudoku Explainer ile 100+ bulmacalık kalibrasyon (araçları indirip
+  çalıştırmak gerekiyor). Ağırlıklar ve SE değerleri yaklaşık.

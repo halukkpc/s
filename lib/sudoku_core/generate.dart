@@ -32,16 +32,17 @@ class _Spec {
   final int maxClues;
 }
 
-// Ölçüm (1000 tohum, simetrik silme): %65 tekliler, %10 kesişim/çift,
-// %0,5 üçlü/balık, %24 setin ötesi. Zor seviye bu yüzden ortalama ~300 deneme
-// ister (masaüstünde ~0,3 sn); depo bu yüzden bir sonrakini önceden üretir.
+// Ölçüm (1000 tohum, simetrik silme): %64 tekliler, %10 kesişim/çift,
+// %0,5 üçlü/dörtlü/balık, %12 kanat/desen/UR, %13 setin ötesi. Zor seviye bu
+// yüzden ortalama ~300 deneme ister (masaüstünde ~0,3 sn); depo bu yüzden
+// bir sonrakini önceden üretir.
 const _specs = {
   Level.veryEasy: _Spec(0, 20, addBackTo: 45),
   Level.easy: _Spec(0, 20, addBackTo: 36),
   Level.medium: _Spec(1, 80),
   Level.hard: _Spec(2, 1500),
-  Level.expert: _Spec(3, 40, singles: true),
-  Level.nightmare: _Spec(3, 60, singles: true, maxClues: 24),
+  Level.expert: _Spec(3, 80, singles: true),
+  Level.nightmare: _Spec(Rating.beyondTier, 80, singles: true, maxClues: 24),
 };
 
 class GeneratedPuzzle {

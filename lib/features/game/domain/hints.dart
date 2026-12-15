@@ -21,7 +21,7 @@ class HintStep {
 }
 
 /// Bir yerleştirmeye ulaşmak için en fazla bu kadar eleme adımı denenir.
-const _maxEliminations = 40;
+const _maxEliminations = 150;
 
 /// Sıradaki ipucunu bulur.
 ///
@@ -44,9 +44,11 @@ HintStep findHint({
   if (selected >= 0 && givens[selected] == 0 && unsolved(selected)) {
     final d = solution[selected];
     if (values[selected] != 0) return _wrong(selected, values[selected], d);
-    if (_logical(board, solution, selected) case final step?) return step;
+    final reference = _reference(givens);
+    final here = _logical(board, solution, selected, reference: reference);
+    if (here != null) return here;
     // Mantıkla şu an çözülebilen bir hücre varsa sorun teknik değil sıradır.
-    final later = _logical(board, solution, null) != null;
+    final later = _logical(board, solution, null, reference: reference) != null;
     return HintStep(
       cell: selected,
       digit: d,
@@ -61,7 +63,9 @@ HintStep findHint({
     if (values[i] != 0 && unsolved(i)) return _wrong(i, values[i], solution[i]);
   }
 
-  final step = _logical(board, solution, null);
+  final step =
+      _logical(board, solution, null) ??
+      _logical(board, solution, null, reference: _reference(givens));
   if (step != null) return step;
   final i = List.generate(81, (i) => i).firstWhere(unsolved);
   return _advanced(i, solution[i]);
@@ -81,9 +85,21 @@ HintStep _advanced(int cell, int digit) => HintStep(
 
 /// Tekliyle bir yerleştirme bulunana kadar eleme adımları uygulanır.
 /// [target] verilirse yerleştirme o hücrede olmalıdır.
-HintStep? _logical(List<int> board, List<int> solution, int? target) {
+///
+/// Desenler tahtanın doluluğuna bağlı olduğundan (ör. benzersiz dikdörtgenin
+/// bir köşesi oyuncu tarafından doldurulunca desen kaybolur), oyuncunun
+/// tahtası verililerden mantıkla çözülebilen bir bulmacada bile takılabilir.
+/// O durumda [reference] (verililerden yapılan çözümün eleme adımları) yedek
+/// olarak kullanılır; bunlar çözüm için her zaman doğrudur.
+HintStep? _logical(
+  List<int> board,
+  List<int> solution,
+  int? target, {
+  List<Step> reference = const [],
+}) {
   final g = Grid(board);
   final eliminations = <Step>[];
+  var next = 0;
   for (var k = 0; k <= _maxEliminations; k++) {
     final single = target != null ? singleAt(g, target) : _firstSingle(g);
     if (single != null) {
@@ -103,6 +119,11 @@ HintStep? _logical(List<int> board, List<int> solution, int? target) {
       elimination = find(g);
       if (elimination != null) break;
     }
+    // Takıldıysa, verililerden yapılan çözümün elemeleri sırayla denenir.
+    while (elimination == null && next < reference.length) {
+      final r = reference[next++];
+      if (r.eliminations.any((e) => g.has(e.$1, e.$2))) elimination = r;
+    }
     if (elimination == null) return null;
     elimination.applyTo(g);
     eliminations.add(elimination);
@@ -120,6 +141,12 @@ List<Step> _prune(List<int> board, List<Step> eliminations, int cell) {
   }
   return kept;
 }
+
+/// Verililerden yapılan mantıksal çözümün eleme adımları.
+List<Step> _reference(List<int> givens) => [
+  for (final s in solveLogically(givens).steps)
+    if (!s.isPlacement) s,
+];
 
 Grid _replay(List<int> board, List<Step> eliminations) {
   final g = Grid(board);
@@ -175,13 +202,21 @@ String _elimination(Step s) {
       '$label: ${_name(s.houses[0])}daki ${_digits(s.digits)} adayları ${_in(s.houses[1])}',
     Technique.nakedPair ||
     Technique.nakedTriple ||
+    Technique.nakedQuad ||
     Technique.hiddenPair ||
-    Technique.hiddenTriple =>
-      '$label ${_digits(s.digits)}, ${_in(s.houses[0])}',
+    Technique.hiddenTriple ||
+    Technique.hiddenQuad => '$label ${_digits(s.digits)}, ${_in(s.houses[0])}',
     Technique.xWing || Technique.swordfish =>
       '$label: ${_digits(s.digits)} adayları '
           '${s.houses.map((h) => h % 9 + 1).join(', ')}. '
           '${_unitWords[_kind(s.houses[0])]}larda',
+    Technique.uniqueRectangle =>
+      '$label: ${_digits(s.digits)} ikilisi dört köşede tekrar edemez',
+    Technique.skyscraper ||
+    Technique.twoStringKite ||
+    Technique.simpleColoring ||
+    Technique.xyWing ||
+    Technique.xyzWing => '$label ile ${_digits(s.digits)} adayı elendi',
     _ => label,
   };
 }

@@ -8,7 +8,7 @@ const _tier = {
   Level.medium: 1,
   Level.hard: 2,
   Level.expert: 3,
-  Level.nightmare: 3,
+  Level.nightmare: 4,
 };
 
 void main() {

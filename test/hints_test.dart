@@ -75,19 +75,22 @@ void _solveWithHints(Level level, int seed, void Function(HintStep) check) {
 }
 
 void hintTechniqueTests() {
-  test('orta ve zor bulmacalarda ipucu elemeleri anar, hep mantıkla çözer', () {
-    final reasons = <String>[];
-    for (final level in [Level.medium, Level.hard]) {
-      for (var seed = 0; seed < 3; seed++) {
-        _solveWithHints(level, seed, (s) {
-          expect(s.technique, isNotNull, reason: s.reason);
-          expect(s.reason.length, lessThan(150), reason: s.reason);
-          reasons.add(s.reason);
-        });
+  test(
+    'orta, zor ve uzman bulmacalarda ipucu elemeleri anar, hep mantıkla çözer',
+    () {
+      final reasons = <String>[];
+      for (final level in [Level.medium, Level.hard, Level.expert]) {
+        for (var seed = 0; seed < 12; seed++) {
+          _solveWithHints(level, seed, (s) {
+            expect(s.technique, isNotNull, reason: s.reason);
+            expect(s.reason.length, lessThan(150), reason: s.reason);
+            reasons.add(s.reason);
+          });
+        }
       }
-    }
-    expect(reasons.where((r) => r.contains('Böylece')), isNotEmpty);
-  });
+      expect(reasons.where((r) => r.contains('Böylece')), isNotEmpty);
+    },
+  );
 
   test('seçili hücre için eleme sonrası açıklama', () {
     // Orta bulmacada ilk adımda tekliyle çözülemeyen bir hücre seçilir.
