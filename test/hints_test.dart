@@ -103,6 +103,7 @@ void hintTechniqueTests() {
       );
       expect(s.cell, i);
       expect(s.digit, p.solution[i]);
+      expect(s.reason, isNot(contains('ileri bir teknik')));
       if (s.reason.contains('Böylece')) explained++;
     }
     expect(explained, greaterThan(0));

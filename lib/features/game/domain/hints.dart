@@ -44,7 +44,16 @@ HintStep findHint({
   if (selected >= 0 && givens[selected] == 0 && unsolved(selected)) {
     final d = solution[selected];
     if (values[selected] != 0) return _wrong(selected, values[selected], d);
-    return _logical(board, solution, selected) ?? _advanced(selected, d);
+    if (_logical(board, solution, selected) case final step?) return step;
+    // Mantıkla şu an çözülebilen bir hücre varsa sorun teknik değil sıradır.
+    final later = _logical(board, solution, null) != null;
+    return HintStep(
+      cell: selected,
+      digit: d,
+      reason: later
+          ? 'Bu hücre için önce başka hücreler çözülmeli; doğrusu $d.'
+          : 'Bu hücre için ileri bir teknik gerekiyor; doğrusu $d.',
+    );
   }
 
   // Yanlış girilmiş bir rakam varsa önce o düzeltilir.

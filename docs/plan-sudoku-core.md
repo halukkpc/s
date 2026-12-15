@@ -161,3 +161,19 @@ Her adım ayrı commit; testler her adımda yeşil kalır.
 | Zor seviye bütçe içinde bulunamayabilir | Daha kolay bir bulmaca verilir | Ölçüm testinde oranı izle; gerekirse deneme sayısını artır |
 | Ana ekran ilk açılışta bekler | Kısa yükleme göstergesi | Açılışta önceden üretim |
 | Web hedefi | Isolate yok | Android hedefi için sorun değil; web'de `Isolate.run` yerine doğrudan çalıştırma yedeği |
+
+---
+
+## 6. Uygulama notları (2026-12-15)
+
+- Ölçüm (1000 tohum, simetrik silme): %65 yalnızca tekliler, %10 kesişim/çift,
+  **%0,5 üçlü/balık**, %24 bizim setin ötesi. Zor seviye ortalama ~300 deneme istiyor
+  (masaüstü JIT ~0,3 sn, en kötü ~1 sn). Deneme sınırı 1500; depo sıradaki bulmacayı
+  önceden üretiyor. İpucu geri ekleyerek "setin ötesi"nden Zor'a inme denendi:
+  bulmacalar çoğunlukla doğrudan tekliler grubuna düşüyor, işe yaramadı.
+- Uzman ve Kâbus şimdilik "setin ötesi" bulmacalar (bkz. Bölüm 2.2); Sürüm 4'teki
+  XY-Wing, XYZ-Wing vb. eklendiğinde bu gruptan bir kısmı Zor'a/Uzman'a dağılacak.
+- Seçili hücre henüz tekliyle çözülemiyorsa ipucu yine o hücrenin cevabını verir;
+  metin "önce başka hücreler çözülmeli" der (eskiden yanlış olarak "ileri teknik" diyordu).
+- `Rng` yalnızca native (Android) hedefte tekrarlanabilir; web'de 32 bit çarpma farklı
+  sonuç verir. Web hedeflenirse `_mix` yeniden yazılmalı.
