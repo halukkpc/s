@@ -1,0 +1,85 @@
+import 'grid.dart';
+
+/// İnsan çözme teknikleri, çözücünün deneme sırasıyla.
+///
+/// [tier] seviye grubudur: 0 tekliler, 1 kesişimler ve çiftler, 2 üçlüler ve
+/// balıklar. [se] Sudoku Explainer puanı, [weight] toplam puana katkıdır
+/// (HoDoKu mantığı; başlangıç değerleri, kalibre edilecek).
+enum Technique {
+  fullHouse('Son boş hücre', 1.0, 4, 0),
+  hiddenSingleBox('Tek yer (kutu)', 1.2, 14, 0),
+  hiddenSingleLine('Tek yer (satır/sütun)', 1.5, 14, 0),
+  nakedSingle('Tek aday', 2.3, 4, 0),
+  pointing('Pointing', 2.6, 50, 1),
+  claiming('Claiming', 2.8, 50, 1),
+  nakedPair('Açık çift', 3.0, 60, 1),
+  hiddenPair('Gizli çift', 3.4, 70, 1),
+  nakedTriple('Açık üçlü', 3.6, 80, 2),
+  hiddenTriple('Gizli üçlü', 4.0, 100, 2),
+  xWing('X-Wing', 3.2, 140, 2),
+  swordfish('Swordfish', 3.8, 150, 2);
+
+  const Technique(this.label, this.se, this.weight, this.tier);
+
+  final String label;
+  final double se;
+  final int weight;
+  final int tier;
+
+  bool get isSingle => tier == 0;
+}
+
+/// Mantıksal çözücünün bir adımı: ya bir yerleştirme ya da aday elemeleri.
+class Step {
+  const Step.place(
+    this.technique, {
+    required int this.cell,
+    required int this.digit,
+    this.houses = const [],
+  }) : eliminations = const [],
+       digits = 0,
+       cells = const [];
+
+  const Step.eliminate(
+    this.technique, {
+    required this.eliminations,
+    required this.digits,
+    required this.cells,
+    required this.houses,
+  }) : cell = null,
+       digit = null;
+
+  final Technique technique;
+
+  /// Yerleştirme adımında hücre ve rakam.
+  final int? cell;
+  final int? digit;
+
+  /// Eleme adımında silinen (hücre, rakam) çiftleri.
+  final List<(int, int)> eliminations;
+
+  /// Desende yer alan rakamlar (maske) ve hücreler.
+  final int digits;
+  final List<int> cells;
+
+  /// İlgili birimler (bkz. [houses] listesi): tek yerde birimin kendisi,
+  /// Pointing'de [kutu, çizgi], balıklarda taban çizgileri.
+  final List<int> houses;
+
+  bool get isPlacement => cell != null;
+
+  void applyTo(Grid g) {
+    if (cell != null) {
+      g.place(cell!, digit!);
+    } else {
+      for (final (i, d) in eliminations) {
+        g.eliminate(i, d);
+      }
+    }
+  }
+
+  @override
+  String toString() => isPlacement
+      ? '${technique.name}: r${cell! ~/ 9 + 1}c${cell! % 9 + 1}=$digit'
+      : '${technique.name}: -${[for (final (i, d) in eliminations) 'r${i ~/ 9 + 1}c${i % 9 + 1}#$d'].join(' ')}';
+}
