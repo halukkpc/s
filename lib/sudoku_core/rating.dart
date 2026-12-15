@@ -24,14 +24,17 @@ class Rating {
   int get tier => solved ? (hardest?.tier ?? 0) : beyondTier;
 
   /// Setimizin ötesi: zincirler ya da tahmin gerekir.
-  static const beyondTier = 4;
+  static const beyondTier = 5;
 
   @override
   String toString() => 'Rating(${hardest?.name}, $score, solved: $solved)';
 }
 
-Rating rate(List<int> givens) {
-  final r = solveLogically(givens);
+/// [maxTier] verilirse daha zor gruplar denenmez; o gruplar gerekiyorsa
+/// bulmaca çözülemedi sayılır (üretimde hız için: hedefin çok üstündeki
+/// adayların tam derecesi gerekmez).
+Rating rate(List<int> givens, {int maxTier = 99}) {
+  final r = solveLogically(givens, maxTier: maxTier);
   Technique? hardest;
   var score = 0;
   for (final s in r.steps) {

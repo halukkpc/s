@@ -206,3 +206,18 @@ asset olarak gömülü bulmacalar, tarih → indeks eşlemesi) uygulanmayacak. S
   bulmacalarını değiştirir. `board_test.dart`'taki altın liste bu yüzden korunmalı.
 - Zor seviye cihazda üretilmeye devam ediyor (ortalama ~300 deneme); önceden üretme ve
   "hazırlanıyor" penceresi bu yüzden kalıcı.
+
+## 9. Sürüm 6: zincirler (2026-12-15)
+
+- Alternatif çıkarım zinciri (AIC) araması eklendi: güçlü bağla başlayıp biten, en fazla
+  11 bağlı en kısa zincir. Tek rakamlı olanlar X-Chain, yalnızca iki adaylı hücrelerden
+  geçenler XY-Chain, diğerleri "Zincir (AIC)" diye adlandırılıyor. 1500 rastgele
+  bulmacada hiçbir adım çözümle çelişmedi.
+- Gruplar: 4 zincirler, 5 setin ötesi. Setin ötesi %13'ten %1–6'ya indi.
+- Kâbus artık grup 4: zincir gerektiren, tamamen mantıkla çözülebilen bulmacalar (≤ 24
+  ipucu tercih edilir). İpucu, 12 Kâbus bulmacasının tamamında (695 ipucu) mantıkla çözüm
+  buldu.
+- Hız: üretimde derecelendirme hedefin bir üst grubunda kesiliyor; çözüm sayacı tablolarla
+  hızlandı (çıktılar birebir aynı). Zor ~0,32 sn ortalama, en kötü ~1,4 sn (masaüstü JIT).
+- Günlükler değişmedi: 2026-09-01'den itibaren 120 günün günlük bulmacası Sürüm 4 ile
+  birebir aynı.

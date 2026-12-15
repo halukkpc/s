@@ -216,7 +216,10 @@ String _elimination(Step s) {
     Technique.twoStringKite ||
     Technique.simpleColoring ||
     Technique.xyWing ||
-    Technique.xyzWing => '$label ile ${_digits(s.digits)} adayı elendi',
+    Technique.xyzWing ||
+    Technique.xChain ||
+    Technique.xyChain ||
+    Technique.aic => '$label ile ${_digits(s.digits)} adayı elendi',
     _ => label,
   };
 }

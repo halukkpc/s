@@ -42,7 +42,7 @@ const _specs = {
   Level.medium: _Spec(1, 80),
   Level.hard: _Spec(2, 1500),
   Level.expert: _Spec(3, 80, singles: true),
-  Level.nightmare: _Spec(Rating.beyondTier, 80, singles: true, maxClues: 24),
+  Level.nightmare: _Spec(4, 80, singles: true, maxClues: 24),
 };
 
 class GeneratedPuzzle {
@@ -77,7 +77,9 @@ GeneratedPuzzle generate(Level level, int seed) {
   for (var attempt = 1; attempt <= spec.attempts; attempt++) {
     final solution = generateFullGrid(rng);
     var givens = digHoles(solution, rng, singles: spec.singles);
-    final rating = rate(givens);
+    // Hedefin bir üstüne kadar derecelendirmek yeter: isabetler aynı kalır,
+    // yedek seçim için de "bir üst grup" ile "daha zor"u ayırmak yeterli.
+    final rating = rate(givens, maxTier: spec.tier + 1);
     if (spec.addBackTo != null && rating.tier == spec.tier) {
       givens = addClues(givens, solution, rng, spec.addBackTo!);
     }

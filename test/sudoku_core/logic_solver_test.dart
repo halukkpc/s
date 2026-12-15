@@ -81,7 +81,12 @@ void main() {
   });
 
   test('bulucular Technique sırasıyla', () {
-    expect(finders.length, Technique.values.length);
+    expect(finderTiers.length, finders.length);
+    // Zincir bulucusu üç tekniği (X-Chain, XY-Chain, AIC) birlikte arar.
+    expect(finders.length, Technique.values.length - 2);
+    for (final t in Technique.values.take(finders.length - 1)) {
+      expect(finderTiers[t.index], t.tier, reason: t.name);
+    }
   });
 
   // 1. satır: ilk dört hücre {1..6}, kalan beşi {5..9} adaylı.

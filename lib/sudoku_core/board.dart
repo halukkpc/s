@@ -3,12 +3,24 @@ import 'rng.dart';
 /// 9 bit: bit 0 = rakam 1 … bit 8 = rakam 9.
 const int allDigits = 0x1FF;
 
-int rowOf(int i) => i ~/ 9;
-int colOf(int i) => i % 9;
-int boxOf(int i) => (i ~/ 27) * 3 + (i % 9) ~/ 3;
+// Çözüm sayacı üretimde binlerce kez çağrıldığı için indeks ve bit sayısı
+// tablolardan okunur.
+final List<int> _rowT = List.unmodifiable([
+  for (var i = 0; i < 81; i++) i ~/ 9,
+]);
+final List<int> _colT = List.unmodifiable([for (var i = 0; i < 81; i++) i % 9]);
+final List<int> _boxT = List.unmodifiable([
+  for (var i = 0; i < 81; i++) (i ~/ 27) * 3 + (i % 9) ~/ 3,
+]);
+final List<int> _bitsT = List.unmodifiable([
+  for (var x = 0; x < 512; x++) _countBits(x),
+]);
 
-/// Bir sayıda kaç bit 1? (Dart'ta hazır fonksiyon yok.)
-int popCount(int x) {
+int rowOf(int i) => _rowT[i];
+int colOf(int i) => _colT[i];
+int boxOf(int i) => _boxT[i];
+
+int _countBits(int x) {
   var c = 0;
   while (x != 0) {
     x &= x - 1;
@@ -16,6 +28,9 @@ int popCount(int x) {
   }
   return c;
 }
+
+/// Bir sayıda kaç bit 1? (Dart'ta hazır fonksiyon yok.)
+int popCount(int x) => x >= 0 && x < 512 ? _bitsT[x] : _countBits(x);
 
 /// En düşük 1 bitinin indeksi (0 → rakam 1).
 int lowestBit(int x) => (x & -x).bitLength - 1;
@@ -46,21 +61,21 @@ class Board {
 
   /// Hücreye girebilecek rakamlar (dolu hücre için anlamsız).
   int candidates(int i) =>
-      allDigits & ~(_rows[i ~/ 9] | _cols[i % 9] | _boxes[boxOf(i)]);
+      allDigits & ~(_rows[_rowT[i]] | _cols[_colT[i]] | _boxes[_boxT[i]]);
 
   void place(int i, int d) {
     final b = 1 << (d - 1);
     cells[i] = d;
-    _rows[i ~/ 9] |= b;
-    _cols[i % 9] |= b;
-    _boxes[boxOf(i)] |= b;
+    _rows[_rowT[i]] |= b;
+    _cols[_colT[i]] |= b;
+    _boxes[_boxT[i]] |= b;
   }
 
   void remove(int i) {
     final b = ~(1 << (cells[i] - 1));
-    _rows[i ~/ 9] &= b;
-    _cols[i % 9] &= b;
-    _boxes[boxOf(i)] &= b;
+    _rows[_rowT[i]] &= b;
+    _cols[_colT[i]] &= b;
+    _boxes[_boxT[i]] &= b;
     cells[i] = 0;
   }
 
@@ -71,7 +86,7 @@ class Board {
     for (var i = 0; i < 81; i++) {
       if (cells[i] != 0) continue;
       final m = candidates(i);
-      final c = popCount(m);
+      final c = _bitsT[m];
       if (c == 0) return (-2, 0);
       if (c < bestCount) {
         best = i;

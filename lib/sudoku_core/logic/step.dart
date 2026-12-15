@@ -3,7 +3,8 @@ import 'grid.dart';
 /// İnsan çözme teknikleri, çözücünün deneme sırasıyla.
 ///
 /// [tier] seviye grubudur: 0 tekliler, 1 kesişimler ve çiftler, 2 üçlü/dörtlüler
-/// ve balıklar, 3 kanatlar, tek rakamlı desenler ve benzersiz dikdörtgen.
+/// ve balıklar, 3 kanatlar, tek rakamlı desenler ve benzersiz dikdörtgen,
+/// 4 zincirler.
 /// [se] Sudoku Explainer puanı (SE'de karşılığı olmayanlar yaklaşık),
 /// [weight] toplam puana katkıdır (HoDoKu mantığı; başlangıç değerleri).
 enum Technique {
@@ -26,7 +27,10 @@ enum Technique {
   xyWing('XY-Wing', 4.2, 160, 3),
   xyzWing('XYZ-Wing', 4.4, 180, 3),
   uniqueRectangle('Benzersiz dikdörtgen', 4.5, 100, 3),
-  simpleColoring('Basit boyama', 4.5, 150, 3);
+  simpleColoring('Basit boyama', 4.5, 150, 3),
+  xChain('X-Chain', 6.6, 260, 4),
+  xyChain('XY-Chain', 6.6, 260, 4),
+  aic('Zincir (AIC)', 7.0, 280, 4);
 
   const Technique(this.label, this.se, this.weight, this.tier);
 

@@ -26,6 +26,16 @@ final List<Finder> finders = [
   _xyzWing,
   _uniqueRectangle,
   _simpleColoring,
+  _chain,
+];
+
+/// [finders] ile aynı sırada her bulucunun teknik grubu (bkz. [Technique.tier]).
+const List<int> finderTiers = [
+  0, 0, 0, 0, // tekliler
+  1, 1, 1, 1, // kesişimler, çiftler
+  2, 2, 2, 2, 2, 2, // üçlüler, balıklar, dörtlüler
+  3, 3, 3, 3, 3, 3, // tek rakamlı desenler, kanatlar, UR, boyama
+  4, // zincirler
 ];
 
 /// Yalnızca yerleştirme yapan teknikler (tekliler) ve eleme yapanlar.
@@ -556,6 +566,142 @@ Step? _simpleColoring(Grid g) {
     }
   }
   return null;
+}
+
+/// Zincirde en fazla bu kadar bağ (insanın izleyebileceği uzunluk).
+const _maxChainLinks = 11;
+
+/// Alternatif çıkarım zinciri (AIC). Düğümler (hücre, rakam) adaylarıdır.
+/// Güçlü bağ: ikisinden biri kesin doğru (birimde rakamın iki yeri ya da iki
+/// adaylı hücre). Zayıf bağ: ikisi birden doğru olamaz (aynı rakam, birbirini
+/// gören hücreler ya da aynı hücrede iki rakam). Güçlü bağla başlayıp güçlü
+/// bağla biten zincirde iki uçtan biri doğrudur; ikisiyle de çelişen adaylar
+/// silinir. Yalnızca tek rakam kullanan zincir X-Chain, yalnızca iki adaylı
+/// hücrelerden geçen zincir XY-Chain olarak adlandırılır. En kısa zincir seçilir.
+Step? _chain(Grid g) {
+  int node(int cell, int d) => cell * 9 + d - 1;
+  final nodes = [
+    for (var i = 0; i < 81; i++)
+      for (final d in digitsOf(g.cand[i])) node(i, d),
+  ];
+  final strong = <int, List<int>>{};
+  final weak = <int, List<int>>{};
+  for (final n in nodes) {
+    final i = n ~/ 9, d = n % 9 + 1;
+    final st = <int>[];
+    final wk = <int>[];
+    for (final h in housesOf(i)) {
+      final spots = [
+        for (final j in houses[h])
+          if (j != i && g.has(j, d)) j,
+      ];
+      if (spots.length == 1 && !st.contains(node(spots.first, d))) {
+        st.add(node(spots.first, d));
+      }
+    }
+    for (final j in peers[i]) {
+      if (g.has(j, d)) wk.add(node(j, d));
+    }
+    for (final e in digitsOf(g.cand[i])) {
+      if (e == d) continue;
+      wk.add(node(i, e));
+      if (popCount(g.cand[i]) == 2) st.add(node(i, e));
+    }
+    strong[n] = st;
+    weak[n] = wk;
+  }
+
+  List<(int, int)> eliminationsFor(int a, int b) {
+    final ia = a ~/ 9, da = a % 9 + 1, ib = b ~/ 9, db = b % 9 + 1;
+    if (ia == ib) {
+      return [
+        for (final d in digitsOf(g.cand[ia]))
+          if (d != da && d != db) (ia, d),
+      ];
+    }
+    if (da == db) return _seeingBoth(g, da, ia, ib, [ia, ib]);
+    if (!_sees(ia, ib)) return const [];
+    return [if (g.has(ia, db)) (ia, db), if (g.has(ib, da)) (ib, da)];
+  }
+
+  // Her başlangıçtan genişlik öncelikli arama; durum (düğüm, son bağ güçlü mü).
+  // Bağ sayısı arttıkça tüm başlangıçlar birlikte ilerlesin diye önce her
+  // başlangıcın en kısa zincirleri toplanır, sonra en kısası seçilir.
+  List<int>? best;
+  List<(int, int)> bestElims = const [];
+  for (final start in nodes) {
+    final parent = <int, int>{}; // durum → önceki durum
+    final depth = <int, int>{};
+    int state(int n, bool strongLast) => n * 2 + (strongLast ? 1 : 0);
+    var frontier = <int>[];
+    for (final n in strong[start]!) {
+      final s = state(n, true);
+      parent[s] = -1;
+      depth[s] = 1;
+      frontier.add(s);
+    }
+    for (var len = 1; len <= _maxChainLinks && frontier.isNotEmpty; len++) {
+      if (best != null && len >= best.length - 1) break;
+      final next = <int>[];
+      for (final s in frontier) {
+        final n = s ~/ 2, strongLast = s.isOdd;
+        if (strongLast && len >= 3) {
+          final path = _path(start, s, parent);
+          if (path != null) {
+            final elims = eliminationsFor(start, n);
+            if (elims.isNotEmpty &&
+                (best == null || path.length < best.length)) {
+              best = path;
+              bestElims = elims;
+            }
+          }
+        }
+        // Güçlü bağdan sonra zayıf, zayıftan sonra güçlü bağ gelir
+        // (güçlü bağ zayıf bağ olarak da kullanılabilir).
+        final targets = strongLast ? [...weak[n]!, ...strong[n]!] : strong[n]!;
+        for (final t in targets) {
+          final ts = state(t, !strongLast);
+          if (t == start || depth.containsKey(ts)) continue;
+          depth[ts] = len + 1;
+          parent[ts] = s;
+          next.add(ts);
+        }
+      }
+      frontier = next;
+    }
+  }
+  if (best == null) return null;
+  final digits = {for (final n in best) n % 9};
+  final cells = [for (final n in best) n ~/ 9];
+  final xy = [
+    for (var k = 0; k + 1 < best.length; k += 2)
+      best[k] ~/ 9 == best[k + 1] ~/ 9 && popCount(g.cand[best[k] ~/ 9]) == 2,
+  ].every((b) => b);
+  final t = digits.length == 1
+      ? Technique.xChain
+      : xy
+      ? Technique.xyChain
+      : Technique.aic;
+  return Step.eliminate(
+    t,
+    eliminations: bestElims,
+    digits: [for (final (_, d) in bestElims) 1 << (d - 1)]
+        .fold(0, (a, b) => a | b),
+    cells: cells,
+    houses: const [],
+  );
+}
+
+/// Başlangıçtan [end] durumuna zincirin düğümleri; bir düğüm iki kez
+/// geçiyorsa (ya da hücre-rakam çelişkiliyse) null.
+List<int>? _path(int start, int end, Map<int, int> parent) {
+  final nodes = <int>[];
+  for (var s = end; s != -1; s = parent[s]!) {
+    nodes.add(s ~/ 2);
+  }
+  nodes.add(start);
+  final path = nodes.reversed.toList();
+  return path.toSet().length == path.length ? path : null;
 }
 
 /// 0..[length]-1 arasından [n] elemanlı tüm kombinasyonlar (artan sırada).

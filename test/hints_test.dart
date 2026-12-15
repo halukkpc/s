@@ -79,7 +79,12 @@ void hintTechniqueTests() {
     'orta, zor ve uzman bulmacalarda ipucu elemeleri anar, hep mantıkla çözer',
     () {
       final reasons = <String>[];
-      for (final level in [Level.medium, Level.hard, Level.expert]) {
+      for (final level in [
+        Level.medium,
+        Level.hard,
+        Level.expert,
+        Level.nightmare,
+      ]) {
         for (var seed = 0; seed < 12; seed++) {
           _solveWithHints(level, seed, (s) {
             expect(s.technique, isNotNull, reason: s.reason);

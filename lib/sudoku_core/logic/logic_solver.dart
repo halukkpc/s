@@ -6,9 +6,11 @@ export 'grid.dart';
 export 'step.dart';
 
 /// Sıradaki adım: kolaydan zora ilk bulunan teknik; takılırsa null.
-Step? nextStep(Grid g) {
-  for (final find in finders) {
-    final step = find(g);
+/// [maxTier] verilirse daha zor teknik grupları denenmez.
+Step? nextStep(Grid g, {int maxTier = 99}) {
+  for (var k = 0; k < finders.length; k++) {
+    if (finderTiers[k] > maxTier) break;
+    final step = finders[k](g);
     if (step != null) return step;
   }
   return null;
@@ -26,11 +28,11 @@ class LogicResult {
 
 /// [givens]'ı insan teknikleriyle olabildiğince çözer. [grid] verilirse
 /// (ör. oyuncunun doğru girişleriyle) oradan devam eder ve onu değiştirir.
-LogicResult solveLogically(List<int> givens, {Grid? grid}) {
+LogicResult solveLogically(List<int> givens, {Grid? grid, int maxTier = 99}) {
   final g = grid ?? Grid(givens);
   final steps = <Step>[];
   while (!g.solved && !g.broken) {
-    final step = nextStep(g);
+    final step = nextStep(g, maxTier: maxTier);
     if (step == null) break;
     step.applyTo(g);
     steps.add(step);
