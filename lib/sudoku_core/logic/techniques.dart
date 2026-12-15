@@ -20,6 +20,49 @@ final List<Finder> finders = [
   (g) => _fish(g, 3, Technique.swordfish),
 ];
 
+/// Yalnızca yerleştirme yapan teknikler (tekliler) ve eleme yapanlar.
+final List<Finder> singleFinders = finders.sublist(0, 4);
+final List<Finder> eliminationFinders = finders.sublist(4);
+
+/// [cell] şu anki adaylarla bir tekli teknikle çözülebiliyorsa o adım.
+Step? singleAt(Grid g, int cell) {
+  if (g.values[cell] != 0) return null;
+  final hs = housesOf(cell);
+  for (final h in hs) {
+    if (houses[h].where((i) => g.values[i] == 0).length == 1 &&
+        popCount(g.cand[cell]) == 1) {
+      return Step.place(
+        Technique.fullHouse,
+        cell: cell,
+        digit: lowestBit(g.cand[cell]) + 1,
+        houses: [h],
+      );
+    }
+  }
+  // Önce kutu, sonra satır/sütun (deneme sırasıyla aynı).
+  for (final h in [hs[2], hs[0], hs[1]]) {
+    for (final d in digitsOf(g.cand[cell])) {
+      if (houses[h].where((i) => g.has(i, d)).length == 1) {
+        return Step.place(
+          h >= 18 ? Technique.hiddenSingleBox : Technique.hiddenSingleLine,
+          cell: cell,
+          digit: d,
+          houses: [h],
+        );
+      }
+    }
+  }
+  if (popCount(g.cand[cell]) == 1) {
+    return Step.place(
+      Technique.nakedSingle,
+      cell: cell,
+      digit: lowestBit(g.cand[cell]) + 1,
+      houses: hs,
+    );
+  }
+  return null;
+}
+
 Step? _fullHouse(Grid g) {
   for (var h = 0; h < 27; h++) {
     var empty = -1, count = 0;

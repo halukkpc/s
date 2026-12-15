@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sudoku/features/game/data/puzzle_repository.dart';
 import 'package:sudoku/features/game/domain/difficulty.dart';
 import 'package:sudoku/features/game/domain/hints.dart';
+import 'package:sudoku/sudoku_core/generate.dart';
 
 void main() {
   final p = const SamplePuzzleRepository().sample(Difficulty.medium);
@@ -50,5 +51,60 @@ void main() {
     final step = hint(values, selected: i);
     expect(step.cell, i);
     expect(step.digit, p.solution[i]);
+  });
+
+  hintTechniqueTests();
+}
+
+void _solveWithHints(Level level, int seed, void Function(HintStep) check) {
+  final p = generate(level, seed);
+  final values = List.of(p.givens);
+  for (var n = 0; n < 81 && values.contains(0); n++) {
+    final step = findHint(
+      values: values,
+      solution: p.solution,
+      givens: p.givens,
+      selected: -1,
+    );
+    expect(values[step.cell], 0);
+    expect(step.digit, p.solution[step.cell]);
+    check(step);
+    values[step.cell] = step.digit;
+  }
+  expect(values, p.solution);
+}
+
+void hintTechniqueTests() {
+  test('orta ve zor bulmacalarda ipucu elemeleri anar, hep mantıkla çözer', () {
+    final reasons = <String>[];
+    for (final level in [Level.medium, Level.hard]) {
+      for (var seed = 0; seed < 3; seed++) {
+        _solveWithHints(level, seed, (s) {
+          expect(s.technique, isNotNull, reason: s.reason);
+          expect(s.reason.length, lessThan(150), reason: s.reason);
+          reasons.add(s.reason);
+        });
+      }
+    }
+    expect(reasons.where((r) => r.contains('Böylece')), isNotEmpty);
+  });
+
+  test('seçili hücre için eleme sonrası açıklama', () {
+    // Orta bulmacada ilk adımda tekliyle çözülemeyen bir hücre seçilir.
+    final p = generate(Level.medium, 0);
+    var explained = 0;
+    for (var i = 0; i < 81; i++) {
+      if (p.givens[i] != 0) continue;
+      final s = findHint(
+        values: p.givens,
+        solution: p.solution,
+        givens: p.givens,
+        selected: i,
+      );
+      expect(s.cell, i);
+      expect(s.digit, p.solution[i]);
+      if (s.reason.contains('Böylece')) explained++;
+    }
+    expect(explained, greaterThan(0));
   });
 }

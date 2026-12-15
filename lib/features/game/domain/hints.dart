@@ -1,4 +1,6 @@
-import 'sudoku.dart';
+import '../../../sudoku_core/board.dart' show digitsOf;
+import '../../../sudoku_core/logic/logic_solver.dart';
+import '../../../sudoku_core/logic/techniques.dart';
 
 /// Açıklamalı ipucu: hangi hücreye hangi rakam ve neden.
 class HintStep {
@@ -6,20 +8,28 @@ class HintStep {
     required this.cell,
     required this.digit,
     required this.reason,
+    this.technique,
   });
 
   final int cell;
   final int digit;
   final String reason;
+
+  /// Hücreyi çözen teknik; yanlış giriş düzeltmesi ya da mantıkla
+  /// açıklanamayan ipucunda null.
+  final Technique? technique;
 }
 
-const _unitNames = ['satırda', 'sütunda', 'kutuda'];
+/// Bir yerleştirmeye ulaşmak için en fazla bu kadar eleme adımı denenir.
+const _maxEliminations = 40;
 
 /// Sıradaki ipucunu bulur.
 ///
-/// Yalnızca doğru yerleşmiş rakamlar hesaba katılır; yanlış girişler adayları
-/// bozmasın. Seçili hücre çözülmemişse ona ipucu verilir, değilse tahtada
-/// basit tekniklerle (tek aday, tek yer) çözülebilen ilk hücre aranır.
+/// Yalnızca doğru yerleşmiş rakamlar hesaba katılır; adaylar oyuncunun
+/// notlarından değil bunlardan hesaplanır, yanlış girişler ve notlar ipucunu
+/// bozmasın. Seçili hücre çözülmemişse ona ipucu verilir, değilse mantıksal
+/// çözücünün bulduğu ilk yerleştirme; gerekiyorsa önce yapılan elemeler
+/// (Pointing, çiftler, X-Wing…) gerekçede anılır.
 HintStep findHint({
   required List<int> values,
   required List<int> solution,
@@ -33,86 +43,136 @@ HintStep findHint({
 
   if (selected >= 0 && givens[selected] == 0 && unsolved(selected)) {
     final d = solution[selected];
-    if (values[selected] != 0) {
-      return HintStep(
-        cell: selected,
-        digit: d,
-        reason: 'Buradaki ${values[selected]} yanlış; doğrusu $d.',
-      );
-    }
-    return _explain(board, selected, d) ??
-        HintStep(
-          cell: selected,
-          digit: d,
-          reason: 'Bu hücre için ileri bir teknik gerekiyor; doğrusu $d.',
-        );
+    if (values[selected] != 0) return _wrong(selected, values[selected], d);
+    return _logical(board, solution, selected) ?? _advanced(selected, d);
   }
 
   // Yanlış girilmiş bir rakam varsa önce o düzeltilir.
   for (var i = 0; i < 81; i++) {
-    if (values[i] != 0 && unsolved(i)) {
-      return HintStep(
-        cell: i,
-        digit: solution[i],
-        reason: 'Buradaki ${values[i]} yanlış; doğrusu ${solution[i]}.',
-      );
-    }
+    if (values[i] != 0 && unsolved(i)) return _wrong(i, values[i], solution[i]);
   }
 
-  // Önce tek yer (daha kolay görülür), sonra tek aday.
-  for (final hidden in [true, false]) {
-    for (var i = 0; i < 81; i++) {
-      if (board[i] != 0) continue;
-      final step = _explain(board, i, solution[i], hiddenOnly: hidden);
-      if (step != null) return step;
-    }
-  }
-
+  final step = _logical(board, solution, null);
+  if (step != null) return step;
   final i = List.generate(81, (i) => i).firstWhere(unsolved);
-  return HintStep(
-    cell: i,
-    digit: solution[i],
-    reason: 'Bu hücre için ileri bir teknik gerekiyor; doğrusu ${solution[i]}.',
-  );
+  return _advanced(i, solution[i]);
 }
 
-/// [cell]'e [digit] neden gelir? Tek yer ya da tek aday ise açıklar.
-HintStep? _explain(List<int> board, int cell, int digit, {bool? hiddenOnly}) {
-  if (hiddenOnly != false) {
-    final units = unitsOf(cell);
-    for (var u = 0; u < 3; u++) {
-      final spots = [
-        for (final j in units[u])
-          if (board[j] == 0 && _candidates(board, j).contains(digit)) j,
-      ];
-      if (spots.length == 1) {
-        return HintStep(
-          cell: cell,
-          digit: digit,
-          reason: 'Bu ${_unitNames[u]} $digit yalnızca buraya girebilir.',
-        );
-      }
+HintStep _wrong(int cell, int value, int digit) => HintStep(
+  cell: cell,
+  digit: digit,
+  reason: 'Buradaki $value yanlış; doğrusu $digit.',
+);
+
+HintStep _advanced(int cell, int digit) => HintStep(
+  cell: cell,
+  digit: digit,
+  reason: 'Bu hücre için ileri bir teknik gerekiyor; doğrusu $digit.',
+);
+
+/// Tekliyle bir yerleştirme bulunana kadar eleme adımları uygulanır.
+/// [target] verilirse yerleştirme o hücrede olmalıdır.
+HintStep? _logical(List<int> board, List<int> solution, int? target) {
+  final g = Grid(board);
+  final eliminations = <Step>[];
+  for (var k = 0; k <= _maxEliminations; k++) {
+    final single = target != null ? singleAt(g, target) : _firstSingle(g);
+    if (single != null) {
+      // Doğru tahtadan hesaplandığı için çözümle çelişmemeli; yine de emin ol.
+      if (single.digit != solution[single.cell!]) return null;
+      final needed = _prune(board, eliminations, single.cell!);
+      final step = singleAt(_replay(board, needed), single.cell!)!;
+      return HintStep(
+        cell: step.cell!,
+        digit: step.digit!,
+        reason: _reason(step, needed),
+        technique: step.technique,
+      );
     }
-    if (hiddenOnly == true) return null;
-  }
-  final candidates = _candidates(board, cell);
-  if (candidates.length == 1 && candidates.first == digit) {
-    return HintStep(
-      cell: cell,
-      digit: digit,
-      reason: 'Satırı, sütunu ve kutusu bu hücreye yalnızca $digit bırakıyor.',
-    );
+    Step? elimination;
+    for (final find in eliminationFinders) {
+      elimination = find(g);
+      if (elimination != null) break;
+    }
+    if (elimination == null) return null;
+    elimination.applyTo(g);
+    eliminations.add(elimination);
   }
   return null;
 }
 
-List<int> _candidates(List<int> board, int i) {
-  var used = 0;
-  for (final j in Sudoku.peers[i]) {
-    used |= 1 << board[j];
+/// Çözücü bulduğu ilk elemeyi uygular; bunların bir kısmı hücreyle ilgisiz
+/// olabilir. Atıldığında hücre yine tekliyle çözülebilen elemeler atılır.
+List<Step> _prune(List<int> board, List<Step> eliminations, int cell) {
+  final kept = List.of(eliminations);
+  for (var j = kept.length - 1; j >= 0; j--) {
+    final without = [...kept.take(j), ...kept.skip(j + 1)];
+    if (singleAt(_replay(board, without), cell) != null) kept.removeAt(j);
   }
-  return [
-    for (var d = 1; d <= 9; d++)
-      if (used & (1 << d) == 0) d,
-  ];
+  return kept;
+}
+
+Grid _replay(List<int> board, List<Step> eliminations) {
+  final g = Grid(board);
+  for (final s in eliminations) {
+    s.applyTo(g);
+  }
+  return g;
+}
+
+Step? _firstSingle(Grid g) {
+  for (final find in singleFinders) {
+    final step = find(g);
+    if (step != null) return step;
+  }
+  return null;
+}
+
+// --- Gerekçe metinleri (ipucu paneli en fazla üç satır) ---
+
+const _unitWords = ['satır', 'sütun', 'kutu'];
+
+int _kind(int house) => house ~/ 9;
+String _name(int house) => '${house % 9 + 1}. ${_unitWords[_kind(house)]}';
+String _in(int house) => '${_name(house)}da';
+
+String _digits(int mask) => digitsOf(mask).join('-');
+
+String _reason(Step single, List<Step> eliminations) {
+  final d = single.digit!;
+  final h = single.houses.isEmpty ? null : single.houses.first;
+  final placed = switch (single.technique) {
+    Technique.fullHouse =>
+      'Bu ${_unitWords[_kind(h!)]}da boş kalan tek hücre; eksik rakam $d.',
+    Technique.hiddenSingleBox || Technique.hiddenSingleLine =>
+      'Bu ${_unitWords[_kind(h!)]}da $d yalnızca buraya girebilir.',
+    _ => 'Satırı, sütunu ve kutusu bu hücreye yalnızca $d bırakıyor.',
+  };
+  if (eliminations.isEmpty) return placed;
+  final last = _elimination(eliminations.last);
+  final prefix = eliminations.length == 1
+      ? last
+      : 'Önce ${eliminations.length} eleme; sonuncusu $last';
+  return '$prefix. Böylece ${placed[0].toLowerCase()}${placed.substring(1)}';
+}
+
+String _elimination(Step s) {
+  final t = s.technique;
+  final label = t.label;
+  return switch (t) {
+    Technique.pointing =>
+      '$label: ${_name(s.houses[0])}daki ${_digits(s.digits)} adayları ${_in(s.houses[1])}',
+    Technique.claiming =>
+      '$label: ${_name(s.houses[0])}daki ${_digits(s.digits)} adayları ${_in(s.houses[1])}',
+    Technique.nakedPair ||
+    Technique.nakedTriple ||
+    Technique.hiddenPair ||
+    Technique.hiddenTriple =>
+      '$label ${_digits(s.digits)}, ${_in(s.houses[0])}',
+    Technique.xWing || Technique.swordfish =>
+      '$label: ${_digits(s.digits)} adayları '
+          '${s.houses.map((h) => h % 9 + 1).join(', ')}. '
+          '${_unitWords[_kind(s.houses[0])]}larda',
+    _ => label,
+  };
 }
