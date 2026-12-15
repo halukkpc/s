@@ -103,17 +103,28 @@ Step? _fullHouse(Grid g) {
 }
 
 Step? _hiddenSingle(Grid g, Technique t, int from, int to) {
+  final cand = g.cand;
   for (var h = from; h < to; h++) {
-    for (var d = 1; d <= 9; d++) {
-      var spot = -1, count = 0;
-      for (final i in houses[h]) {
-        if (g.has(i, d)) {
-          spot = i;
-          if (++count > 1) break;
-        }
-      }
-      if (count == 1) {
-        return Step.place(t, cell: spot, digit: d, houses: [h]);
+    // Birimde bir kez ve birden çok kez görülen adaylar; tek yeri olan en
+    // küçük rakam seçilir (rakam rakam taramakla aynı sonuç, daha hızlı).
+    final cells = houses[h];
+    var once = 0, twice = 0;
+    for (var k = 0; k < 9; k++) {
+      final c = cand[cells[k]];
+      twice |= once & c;
+      once |= c;
+    }
+    final single = once & ~twice;
+    if (single == 0) continue;
+    final bit = single & -single;
+    for (var k = 0; k < 9; k++) {
+      if (cand[cells[k]] & bit != 0) {
+        return Step.place(
+          t,
+          cell: cells[k],
+          digit: lowestBit(bit) + 1,
+          houses: [h],
+        );
       }
     }
   }

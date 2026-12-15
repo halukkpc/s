@@ -8,18 +8,20 @@ import 'rng.dart';
 /// minimaldir. [singles] true ise ardından tek tek hücreler de denenir
 /// (simetri bozulur, bulmaca tam minimal olur ve genelde zorlaşır).
 List<int> digHoles(List<int> solution, Rng rng, {bool singles = false}) {
-  final p = List<int>.of(solution);
+  // Tek tahta yerinde güncellenir: hücre silinir, tek çözüm bozulursa geri konur.
+  final board = Board(solution);
 
   final pairs = List<int>.generate(41, (i) => i); // 40 kendisiyle eş
   rng.shuffle(pairs);
   for (final i in pairs) {
-    final j = 80 - i;
-    final a = p[i], b = p[j];
-    p[i] = 0;
-    p[j] = 0;
-    if (countSolutions(p) != 1) {
-      p[i] = a;
-      p[j] = b;
+    final cells = i == 80 - i ? [i] : [i, 80 - i];
+    for (final c in cells) {
+      board.remove(c);
+    }
+    if (!stillUniqueOn(board, solution, cells)) {
+      for (final c in cells) {
+        board.place(c, solution[c]);
+      }
     }
   }
 
@@ -27,13 +29,12 @@ List<int> digHoles(List<int> solution, Rng rng, {bool singles = false}) {
     final cells = List<int>.generate(81, (i) => i);
     rng.shuffle(cells);
     for (final i in cells) {
-      final v = p[i];
-      if (v == 0) continue;
-      p[i] = 0;
-      if (countSolutions(p) != 1) p[i] = v;
+      if (board.cells[i] == 0) continue;
+      board.remove(i);
+      if (!stillUniqueOn(board, solution, [i])) board.place(i, solution[i]);
     }
   }
-  return p;
+  return List.of(board.cells);
 }
 
 /// Çözümden rastgele simetrik çiftler geri koyarak ipucu sayısını

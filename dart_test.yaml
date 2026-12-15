@@ -1,0 +1,6 @@
+# package:test ayarları (flutter test de bu dosyayı okur).
+tags:
+  # Uzun süren toplu (stres) testi: normal `flutter test` çalıştırmasında atlanır.
+  # Çalıştırmak için: flutter test --run-skipped --tags stres
+  stres:
+    skip: "Stres testi; çalıştırmak için: flutter test --run-skipped --tags stres"
