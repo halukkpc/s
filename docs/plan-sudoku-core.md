@@ -194,3 +194,15 @@ Her adım ayrı commit; testler her adımda yeşil kalır.
   yapılan çözümün elemeleri yedek olarak kullanılıyor.
 - Yapılmadı: HoDoKu/Sudoku Explainer ile 100+ bulmacalık kalibrasyon (araçları indirip
   çalıştırmak gerekiyor). Ağırlıklar ve SE değerleri yaklaşık.
+
+## 8. Karar: bulmaca bankası yok (2026-12-15)
+
+Oyunda önceden üretilmiş bulmaca bankası olmayacak; tüm bulmacalar (günlükler dahil)
+cihazda `sudoku_core` ile üretilmeye devam edecek. Rapordaki Sürüm 5 (`tool/build_bank.dart`,
+asset olarak gömülü bulmacalar, tarih → indeks eşlemesi) uygulanmayacak. Sonuçları:
+
+- Günlük bulmacanın her cihazda aynı çıkması `Rng` ve üretim kodunun değişmemesine bağlı;
+  `generate`, teknikler ya da seviye eşiklerinde yapılan her değişiklik geçmiş günlerin
+  bulmacalarını değiştirir. `board_test.dart`'taki altın liste bu yüzden korunmalı.
+- Zor seviye cihazda üretilmeye devam ediyor (ortalama ~300 deneme); önceden üretme ve
+  "hazırlanıyor" penceresi bu yüzden kalıcı.
