@@ -10,7 +10,7 @@ import 'package:sudoku/features/settings/settings_controller.dart';
 
 void main() {
   late ProviderContainer container;
-  final puzzle = const SamplePuzzleRepository().random(Difficulty.medium);
+  final puzzle = const SamplePuzzleRepository().sample(Difficulty.medium);
 
   GameController ctrl() => container.read(gameControllerProvider.notifier);
   GameState state() => container.read(gameControllerProvider)!;

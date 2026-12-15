@@ -7,6 +7,7 @@ import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'package:sudoku/app.dart';
+import 'package:sudoku/features/game/data/puzzle_repository.dart';
 import 'package:sudoku/features/reminder/reminder_service.dart';
 import 'package:sudoku/features/settings/settings_controller.dart';
 
@@ -142,6 +143,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          puzzleRepositoryProvider.overrideWithValue(
+            GeneratedPuzzleRepository.inline(),
+          ),
           sharedPreferencesProvider.overrideWithValue(prefs),
           reminderServiceProvider.overrideWithValue(fake),
         ],
@@ -211,6 +215,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          puzzleRepositoryProvider.overrideWithValue(
+            GeneratedPuzzleRepository.inline(),
+          ),
           sharedPreferencesProvider.overrideWithValue(prefs),
           reminderServiceProvider.overrideWithValue(fake),
         ],

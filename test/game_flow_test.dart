@@ -19,7 +19,7 @@ import 'package:sudoku/features/settings/settings_controller.dart';
 import 'package:sudoku/features/stats/game_history.dart';
 
 final _today = DateTime(2026, 12, 8);
-final _puzzle = const SamplePuzzleRepository().random(Difficulty.medium);
+final _puzzle = const SamplePuzzleRepository().sample(Difficulty.medium);
 const _session = GameSession(id: 't', title: 'Test', subtitle: 'Orta');
 
 Future<ProviderContainer> _pumpApp(
@@ -35,6 +35,9 @@ Future<ProviderContainer> _pumpApp(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        puzzleRepositoryProvider.overrideWithValue(
+          GeneratedPuzzleRepository.inline(),
+        ),
         sharedPreferencesProvider.overrideWithValue(prefs),
         todayProvider.overrideWithValue(_today),
       ],

@@ -1,34 +1,71 @@
+import 'dart:async';
+import 'dart:isolate';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/tr_date.dart';
+import '../../../sudoku_core/generate.dart';
 import '../domain/difficulty.dart';
-import '../domain/generator.dart';
 import '../domain/puzzle.dart';
 
 /// Bulmaca kaynağı; ekranlar bu arayüzü kullanır.
 abstract interface class PuzzleRepository {
-  Puzzle daily(DateTime date);
-  Puzzle random(Difficulty difficulty);
+  Future<Puzzle> daily(DateTime date);
+  Future<Puzzle> random(Difficulty difficulty);
+
+  /// Günlük bulmacanın zorluğu (bulmacayı üretmeden).
+  Difficulty dailyDifficulty(DateTime date);
 }
 
 final puzzleRepositoryProvider = Provider<PuzzleRepository>(
   (ref) => GeneratedPuzzleRepository(),
 );
 
-/// Cihazda üretilen bulmacalar. Günlük bulmaca tarihten türetilen tohumla
-/// üretilir: aynı gün herkes için ve her açılışta aynı, günden güne farklı.
+/// Günün bulmacası; ana ekran ve arşiv bunu izler.
+final dailyPuzzleProvider = FutureProvider.family<Puzzle, DateTime>(
+  (ref, date) => ref.watch(puzzleRepositoryProvider).daily(date),
+);
+
+/// Bir tohumla bulmaca üreten fonksiyon; varsayılanı ayrı bir isolate'te çalışır.
+typedef PuzzleRunner = Future<GeneratedPuzzle> Function(Level level, int seed);
+
+Future<GeneratedPuzzle> _inIsolate(Level level, int seed) => kIsWeb
+    ? Future(() => generate(level, seed))
+    : Isolate.run(() => generate(level, seed));
+
+Future<GeneratedPuzzle> _inline(Level level, int seed) =>
+    Future.sync(() => generate(level, seed));
+
+/// Cihazda üretilen bulmacalar (bkz. `sudoku_core`).
+///
+/// Günlük bulmaca tarihten türetilen tohumla üretilir: aynı gün her cihazda
+/// ve her açılışta aynı, günden güne farklı. Yeni oyun istenince bir sonraki
+/// bulmaca aynı zorlukta önceden üretilir; zor seviyeler birkaç yüz deneme
+/// gerektirdiği için oyuncu böylece beklemez.
 class GeneratedPuzzleRepository implements PuzzleRepository {
-  GeneratedPuzzleRepository({Random? random}) : _random = random ?? Random();
+  GeneratedPuzzleRepository({Random? random, PuzzleRunner? run})
+    : _random = random ?? Random(),
+      _run = run ?? _inIsolate;
+
+  /// Isolate kullanmadan, aynı iş parçacığında üretir (widget testleri için:
+  /// sahte zamanlı testlerde isolate sonucu hiç gelmez).
+  GeneratedPuzzleRepository.inline({Random? random})
+    : this(random: random, run: _inline);
 
   final Random _random;
+  final PuzzleRunner _run;
 
-  /// Ana ekran her karede sorduğu için günlükler bir kez üretilir.
-  final _daily = <String, Puzzle>{};
+  /// Aynı gün için tek üretim.
+  final _daily = <String, Future<Puzzle>>{};
+
+  /// Zorluk başına önceden üretilmiş sıradaki bulmaca.
+  final _next = <Difficulty, Future<Puzzle>>{};
 
   /// Hafta boyunca zorluk artar: pazartesi kolay, pazar uzman.
-  static Difficulty dailyDifficulty(DateTime date) => switch (date.weekday) {
+  @override
+  Difficulty dailyDifficulty(DateTime date) => switch (date.weekday) {
     DateTime.monday || DateTime.tuesday => Difficulty.easy,
     DateTime.wednesday || DateTime.thursday => Difficulty.medium,
     DateTime.friday || DateTime.saturday => Difficulty.hard,
@@ -36,25 +73,52 @@ class GeneratedPuzzleRepository implements PuzzleRepository {
   };
 
   @override
-  Puzzle daily(DateTime date) {
+  Future<Puzzle> daily(DateTime date) {
     final key = TrDate.key(date);
-    return _daily.putIfAbsent(
-      key,
-      () => generatePuzzle(
-        id: 'daily-$key',
-        seed: date.year * 10000 + date.month * 100 + date.day,
-        difficulty: dailyDifficulty(date),
-      ),
-    );
+    return _daily.putIfAbsent(key, () {
+      final future = _make(
+        'daily-$key',
+        dailyDifficulty(date),
+        date.year * 10000 + date.month * 100 + date.day,
+      );
+      // Hata olursa bir dahaki istekte yeniden denensin.
+      future.then<void>(
+        (_) {},
+        onError: (Object _) {
+          _daily.remove(key);
+        },
+      );
+      return future;
+    });
   }
 
   @override
-  Puzzle random(Difficulty difficulty) {
+  Future<Puzzle> random(Difficulty difficulty) {
+    final current = _next.remove(difficulty) ?? _fresh(difficulty);
+    // Sıradakini, bu bulmaca hazır olduktan sonra üret (işlemciyi paylaşmasınlar).
+    final next = current.then((_) => _fresh(difficulty));
+    _next[difficulty] = next;
+    next.then<void>(
+      (_) {},
+      onError: (Object _) {
+        if (identical(_next[difficulty], next)) _next.remove(difficulty);
+      },
+    );
+    return current;
+  }
+
+  Future<Puzzle> _fresh(Difficulty difficulty) {
     final seed = _random.nextInt(1 << 31);
-    return generatePuzzle(
-      id: 'gen-${difficulty.name}-$seed',
-      seed: seed,
+    return _make('gen-${difficulty.name}-$seed', difficulty, seed);
+  }
+
+  Future<Puzzle> _make(String id, Difficulty difficulty, int seed) async {
+    final p = await _run(Level.values.byName(difficulty.name), seed);
+    return Puzzle(
+      id: id,
       difficulty: difficulty,
+      givens: p.givens,
+      solution: p.solution,
     );
   }
 }
@@ -85,19 +149,22 @@ class SamplePuzzleRepository implements PuzzleRepository {
       '287419635'
       '345286179';
 
-  @override
-  Puzzle daily(DateTime date) => Puzzle.fromStrings(
-    id: 'sample-daily',
-    difficulty: Difficulty.medium,
+  /// Senkron erişim (testlerde doğrudan bulmaca gerektiğinde).
+  Puzzle sample(Difficulty difficulty, {String? id}) => Puzzle.fromStrings(
+    id: id ?? 'sample-${difficulty.name}',
+    difficulty: difficulty,
     givens: _givens,
     solution: _solution,
   );
 
   @override
-  Puzzle random(Difficulty difficulty) => Puzzle.fromStrings(
-    id: 'sample-${difficulty.name}',
-    difficulty: difficulty,
-    givens: _givens,
-    solution: _solution,
-  );
+  Difficulty dailyDifficulty(DateTime date) => Difficulty.medium;
+
+  @override
+  Future<Puzzle> daily(DateTime date) =>
+      Future.value(sample(Difficulty.medium, id: 'sample-daily'));
+
+  @override
+  Future<Puzzle> random(Difficulty difficulty) =>
+      Future.value(sample(difficulty));
 }

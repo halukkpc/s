@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:sudoku/app.dart';
+import 'package:sudoku/features/game/data/puzzle_repository.dart';
 import 'package:sudoku/core/utils/tr_date.dart';
 import 'package:sudoku/features/settings/settings_controller.dart';
 
@@ -42,6 +43,9 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            puzzleRepositoryProvider.overrideWithValue(
+              GeneratedPuzzleRepository.inline(),
+            ),
             sharedPreferencesProvider.overrideWithValue(prefs),
             todayProvider.overrideWithValue(DateTime(2026, 12, 8)),
           ],

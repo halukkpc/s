@@ -90,7 +90,7 @@ void main() {
 
     test('bitirilen günlük bulmaca kaydedilir ve yeniden yüklenir', () async {
       final first = await _container();
-      final puzzle = first.read(puzzleRepositoryProvider).daily(_today);
+      final puzzle = await first.read(puzzleRepositoryProvider).daily(_today);
       final ctrl = first.read(gameControllerProvider.notifier)
         ..start(
           GameSession(id: 'd', title: '', subtitle: '', dailyDate: _today),
@@ -128,7 +128,7 @@ void main() {
     test('çözülmüş günlük tekrar oynanınca istatistiğe eklenmez', () async {
       final c = await _container();
       addTearDown(c.dispose);
-      final puzzle = c.read(puzzleRepositoryProvider).daily(_today);
+      final puzzle = await c.read(puzzleRepositoryProvider).daily(_today);
       final ctrl = c.read(gameControllerProvider.notifier);
       for (var round = 0; round < 2; round++) {
         ctrl.start(
@@ -190,6 +190,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          puzzleRepositoryProvider.overrideWithValue(
+            GeneratedPuzzleRepository.inline(),
+          ),
           sharedPreferencesProvider.overrideWithValue(prefs),
           todayProvider.overrideWithValue(_today),
         ],

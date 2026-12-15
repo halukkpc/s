@@ -27,6 +27,8 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
+  static final _emptyBoard = List<int>.unmodifiable(List.filled(81, 0));
+
   /// Hafta şeridinde seçili gün; null ise bugün.
   DateTime? _picked;
 
@@ -44,7 +46,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ? _picked!
         : today;
 
-    final daily = ref.watch(puzzleRepositoryProvider).daily(selected);
+    // Bulmaca hazırlanırken tahta boş görünür; zorluk üretimden bağımsızdır.
+    final daily = ref.watch(dailyPuzzleProvider(selected)).value;
+    final difficulty = ref
+        .watch(puzzleRepositoryProvider)
+        .dailyDifficulty(selected);
+    final givens = daily?.givens ?? _emptyBoard;
     final game = ref.watch(gameControllerProvider);
     final records = ref.watch(dailyRecordsProvider);
 
@@ -64,7 +71,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final isToday = TrDate.sameDay(selected, today);
     final streak = currentStreak(records, today);
     final summary = [
-      daily.difficulty.label,
+      difficulty.label,
       if (solved) 'Süre ${formatClock(records[TrDate.key(selected)]!)}',
       if (isToday && streak > 0) '$streak gün seri',
     ].join(' · ');
@@ -135,8 +142,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         onTap: openDaily,
                         child: MiniBoard(
                           size: _boardSizeFor(MediaQuery.sizeOf(context).width),
-                          values: activeDaily?.values ?? daily.givens,
-                          givens: daily.givens,
+                          values: activeDaily?.values ?? givens,
+                          givens: givens,
                         ),
                       ),
                     ),

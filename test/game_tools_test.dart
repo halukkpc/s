@@ -34,6 +34,9 @@ Future<ProviderContainer> _pumpApp(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        puzzleRepositoryProvider.overrideWithValue(
+          GeneratedPuzzleRepository.inline(),
+        ),
         sharedPreferencesProvider.overrideWithValue(prefs),
         todayProvider.overrideWithValue(_today),
         if (shared != null)
@@ -59,7 +62,7 @@ Future<void> _settle(WidgetTester tester) async {
 void main() {
   group('sabit rakam', () {
     late ProviderContainer c;
-    final p = const SamplePuzzleRepository().random(Difficulty.medium);
+    final p = const SamplePuzzleRepository().sample(Difficulty.medium);
     GameController ctrl() => c.read(gameControllerProvider.notifier);
     GameState state() => c.read(gameControllerProvider)!;
 

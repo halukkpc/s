@@ -324,7 +324,12 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
     if (newGame ?? false) {
       // Aynı zorlukta (ve zen ise yine zen) yeni bulmaca, aynı ekranda.
-      GameLauncher.startNew(ref, game.puzzle.difficulty, zen: game.session.zen);
+      GameLauncher.startNew(
+        context,
+        ref,
+        game.puzzle.difficulty,
+        zen: game.session.zen,
+      );
     } else {
       Navigator.of(context).pop();
     }

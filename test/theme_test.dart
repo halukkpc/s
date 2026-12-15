@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:sudoku/app.dart';
+import 'package:sudoku/features/game/data/puzzle_repository.dart';
 import 'package:sudoku/core/theme/app_colors.dart';
 import 'package:sudoku/features/settings/settings_controller.dart';
 
@@ -20,7 +21,12 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          puzzleRepositoryProvider.overrideWithValue(
+            GeneratedPuzzleRepository.inline(),
+          ),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
         child: const SudokuApp(),
       ),
     );

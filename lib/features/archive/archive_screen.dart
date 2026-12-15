@@ -202,7 +202,9 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
 
   Widget _details(DateTime date, DateTime today, Map<String, int> records) {
     final status = _status(date, today, records);
-    final puzzle = ref.watch(puzzleRepositoryProvider).daily(date);
+    final difficulty = ref
+        .watch(puzzleRepositoryProvider)
+        .dailyDifficulty(date);
     final game = ref.watch(gameControllerProvider);
     final inProgress =
         game != null &&
@@ -238,7 +240,7 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
               ),
             ),
             const SizedBox(width: 12),
-            Pill(puzzle.difficulty.label),
+            Pill(difficulty.label),
           ],
         ),
         const SizedBox(height: 6),

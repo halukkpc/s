@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/utils/tr_date.dart';
+import '../../../core/theme/app_text.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../application/game_controller.dart';
 import '../application/game_state.dart';
 import '../data/puzzle_repository.dart';
 import '../domain/difficulty.dart';
+import '../domain/puzzle.dart';
 import 'game_screen.dart';
 
 /// Oyun başlatma/devam ettirme ve oyun ekranını açma.
@@ -27,7 +31,11 @@ abstract final class GameLauncher {
     if (current == null || current.session.id != id || current.completed) {
       if (!await _confirmReplace(context, ref, keepId: id)) return;
       if (!context.mounted) return;
-      final puzzle = ref.read(puzzleRepositoryProvider).daily(date);
+      final puzzle = await _wait(
+        context,
+        ref.read(dailyPuzzleProvider(date).future),
+      );
+      if (puzzle == null || !context.mounted) return;
       final isToday = TrDate.sameDay(date, ref.read(todayProvider));
       ref
           .read(gameControllerProvider.notifier)
@@ -53,17 +61,24 @@ abstract final class GameLauncher {
   }) async {
     if (!replaceConfirmed && !await _confirmReplace(context, ref)) return;
     if (!context.mounted) return;
-    startNew(ref, difficulty, zen: zen);
+    if (!await startNew(context, ref, difficulty, zen: zen)) return;
+    if (!context.mounted) return;
     return _push(context);
   }
 
   /// Ekran açmadan yeni oyun başlatır (oyun ekranındaki "Yeni oyun" için).
-  static void startNew(
+  /// Bulmaca hazırlanamadıysa ya da ekran kapandıysa false döner.
+  static Future<bool> startNew(
+    BuildContext context,
     WidgetRef ref,
     Difficulty difficulty, {
     bool zen = false,
-  }) {
-    final puzzle = ref.read(puzzleRepositoryProvider).random(difficulty);
+  }) async {
+    final puzzle = await _wait(
+      context,
+      ref.read(puzzleRepositoryProvider).random(difficulty),
+    );
+    if (puzzle == null || !context.mounted) return false;
     ref
         .read(gameControllerProvider.notifier)
         .start(
@@ -75,6 +90,41 @@ abstract final class GameLauncher {
           ),
           puzzle,
         );
+    return true;
+  }
+
+  static bool _waiting = false;
+
+  /// Bulmacayı bekler. Kısa sürmezse "hazırlanıyor" penceresi gösterilir
+  /// (zor seviyeler birkaç yüz deneme gerektirebilir). Bu arada gelen ikinci
+  /// istekler yok sayılır; hata olursa ya da beklenirken başka istek
+  /// sürerken null döner.
+  static Future<Puzzle?> _wait(
+    BuildContext context,
+    Future<Puzzle> puzzle,
+  ) async {
+    if (_waiting) return null;
+    _waiting = true;
+    var dialogOpen = false;
+    final navigator = Navigator.of(context);
+    final timer = Timer(const Duration(milliseconds: 250), () {
+      if (!context.mounted) return;
+      dialogOpen = true;
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const _PreparingDialog(),
+      ).whenComplete(() => dialogOpen = false);
+    });
+    try {
+      return await puzzle;
+    } catch (_) {
+      return null;
+    } finally {
+      timer.cancel();
+      _waiting = false;
+      if (dialogOpen) navigator.pop();
+    }
   }
 
   /// Bellekteki yarım kalmış oyunu olduğu gibi açar.
@@ -109,4 +159,31 @@ abstract final class GameLauncher {
   static Future<void> _push(BuildContext context) =>
       Navigator.of(context)
           .push(MaterialPageRoute<void>(builder: (_) => const GameScreen()));
+}
+
+class _PreparingDialog extends StatelessWidget {
+  const _PreparingDialog();
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    child: Dialog(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox.square(
+              dimension: 22,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            ),
+            const SizedBox(width: 16),
+            Flexible(
+              child: Text('Bulmaca hazırlanıyor…', style: AppText.body(15.5)),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

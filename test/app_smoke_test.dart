@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:sudoku/app.dart';
+import 'package:sudoku/features/game/data/puzzle_repository.dart';
 import 'package:sudoku/features/settings/settings_controller.dart';
 
 void main() {
@@ -26,7 +27,12 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          puzzleRepositoryProvider.overrideWithValue(
+            GeneratedPuzzleRepository.inline(),
+          ),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
         child: const SudokuApp(),
       ),
     );
@@ -66,7 +72,12 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          puzzleRepositoryProvider.overrideWithValue(
+            GeneratedPuzzleRepository.inline(),
+          ),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+        ],
         child: const SudokuApp(),
       ),
     );

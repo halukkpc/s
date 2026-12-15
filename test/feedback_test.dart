@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:sudoku/app.dart';
+import 'package:sudoku/features/game/data/puzzle_repository.dart';
 import 'package:sudoku/core/utils/tr_date.dart';
 import 'package:sudoku/features/game/application/game_controller.dart';
 import 'package:sudoku/features/game/presentation/game_screen.dart';
@@ -26,6 +27,9 @@ Future<ProviderContainer> _pumpApp(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        puzzleRepositoryProvider.overrideWithValue(
+          GeneratedPuzzleRepository.inline(),
+        ),
         sharedPreferencesProvider.overrideWithValue(prefs),
         todayProvider.overrideWithValue(_today),
       ],

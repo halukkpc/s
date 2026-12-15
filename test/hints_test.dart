@@ -5,7 +5,7 @@ import 'package:sudoku/features/game/domain/difficulty.dart';
 import 'package:sudoku/features/game/domain/hints.dart';
 
 void main() {
-  final p = const SamplePuzzleRepository().random(Difficulty.medium);
+  final p = const SamplePuzzleRepository().sample(Difficulty.medium);
 
   HintStep hint(List<int> values, {int selected = -1}) => findHint(
     values: values,
