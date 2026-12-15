@@ -1,9 +1,9 @@
 // Toplu (stres) test: çok sayıda bulmaca üretip her birini çözücü ve üreteç
 // testlerindeki kontrollerin hepsinden geçirir, süreleri raporlar.
 //
-// Uzun sürdüğü için "stres" etiketiyle normal çalıştırmadan ayrıldı
-// (bkz. dart_test.yaml). Çalıştırmak için:
-//   flutter test --run-skipped --tags stres
+// Uzun sürdüğü için test/ dışında, ayrı klasörde: normal `flutter test`
+// onu hiç çalıştırmaz (atlanan test de görünmez). Çalıştırmak için:
+//   flutter test test_stress
 @Tags(['stres'])
 library;
 
@@ -14,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sudoku/sudoku_core/board.dart' as core;
 import 'package:sudoku/sudoku_core/generate.dart';
 
-import 'helpers/sudoku_checks.dart';
+import '../test/helpers/sudoku_checks.dart';
 
 /// Kaç bulmaca üretilecek. Seviyeler sırayla döner (Çok kolay, Kolay, ...).
 const puzzleCount = 1000;
