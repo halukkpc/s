@@ -66,24 +66,31 @@ void main() {
       expect(day.height, lessThan(32));
       expect(day.width, lessThanOrEqualTo(36));
 
+      // Büyük yazıda Başla ekranın altında kalabilir: sayfa kaydırılır.
+      await tester.ensureVisible(find.text('Başla'));
+      await settle();
       await tester.tap(find.text('Başla'));
       await settle();
       await tester.tap(find.byTooltip('Geri'));
       await settle();
 
       // Yeni oyun sayfası ve Zen oyun.
+      // Küçük ekranda büyük yazıyla düğmeler ekranın altında kalabilir;
+      // ana ekran ve menü kaydırılabilir, önce oraya kaydırılır.
+      await tester.ensureVisible(find.text('Yeni oyun'));
+      await settle();
       await tester.tap(find.text('Yeni oyun'));
+      await settle();
+      await tester.ensureVisible(find.text('Kâbus'));
       await settle();
       await tester.tap(find.text('Kâbus'));
       await settle();
-      // Günün bulmacası yarım kaldı: önce onay penceresi.
-      expect(find.text('Yarım oyun silinsin mi?'), findsOneWidget);
-      await tester.tap(find.text('Başlat'));
-      await settle();
+      // Yarım günlük bulmaca yeni oyuna engel değil: onay sorulmaz.
+      expect(find.text('Yarım oyun silinsin mi?'), findsNothing);
       await tester.tap(find.byTooltip('Geri'));
       await settle();
 
-      for (final tab in ['Arşiv', 'İstatistik', 'Ayarlar']) {
+      for (final tab in ['İstatistik', 'Ayarlar']) {
         await tester.tap(find.text(tab).last);
         await settle();
       }

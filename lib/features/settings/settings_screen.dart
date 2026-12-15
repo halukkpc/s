@@ -1,10 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_text.dart';
 import '../../core/widgets/common.dart';
 import '../reminder/reminder_service.dart';
 import '../tutorial/how_to_play_screen.dart';
-import 'pages/about_settings_page.dart';
 import 'pages/appearance_settings_page.dart';
 import 'pages/data_settings_page.dart';
 import 'pages/game_settings_page.dart';
@@ -12,8 +13,9 @@ import 'pages/reminder_settings_page.dart';
 import 'settings_controller.dart';
 import 'widgets/settings_rows.dart';
 
-/// Ayarlar ana sayfası: yalnızca kategoriler. Her biri kendi sayfasında açılır;
-/// alt satırda o kategorinin şu anki durumu özetlenir.
+/// Ayarlar ana sayfası: kategoriler (her biri kendi sayfasında açılır; alt
+/// satırda o kategorinin şu anki durumu özetlenir) ve en altta, menü dışında,
+/// ortalanmış Hakkında yazısı (sürüm ve lisanslar).
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -78,19 +80,50 @@ class SettingsScreen extends ConsumerWidget {
                   subtitle: 'Kayıtlar ve sıfırlama',
                   onTap: () => open(const DataSettingsPage()),
                 ),
-                SettingsLinkRow(
-                  icon: Icons.info_outline,
-                  title: 'Hakkında',
-                  subtitle: version == null
-                      ? 'Sürüm ve lisanslar'
-                      : 'Sürüm $version',
-                  onTap: () => open(const AboutSettingsPage()),
-                ),
               ],
             ),
+            // Hakkında: menülerin altında, menü dışında düz yazı.
+            const SizedBox(height: 12),
+            _About(version: version),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// "Sudoku · Sürüm 1.2.3" ve altında "Lisanslar" bağlantısı.
+class _About extends StatelessWidget {
+  const _About({required this.version});
+
+  final String? version;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          version == null ? 'Sudoku' : 'Sudoku · Sürüm $version',
+          textAlign: TextAlign.center,
+          style: AppText.body(13.5, color: AppColors.muted),
+        ),
+        TextButton(
+          onPressed: () => showLicensePage(
+            context: context,
+            applicationName: 'Sudoku',
+            applicationVersion: version,
+          ),
+          style: TextButton.styleFrom(foregroundColor: AppColors.navy),
+          child: Text(
+            'Lisanslar',
+            style: AppText.body(
+              13.5,
+              weight: FontWeight.w600,
+              color: AppColors.navy,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

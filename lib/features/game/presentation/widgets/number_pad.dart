@@ -17,7 +17,7 @@ class NumberPad extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final game = ref.watch(gameControllerProvider)!;
     final c = ref.read(gameControllerProvider.notifier);
-    final locked = game.paused || game.completed;
+    final locked = game.paused || game.over;
 
     // Zen'de kalan sayısı gösterilmez; tuş da kilitlenmez (doğruluğu ele verirdi).
     final zen = game.session.zen;
@@ -58,7 +58,7 @@ class NumberPad extends ConsumerWidget {
                 Icon(Icons.check, size: 12, color: AppColors.navy)
               else
                 Text(
-                  '$left kaldı',
+                  '($left)',
                   style: AppText.body(
                     10.5,
                     color: active ? AppColors.onInk : AppColors.muted,

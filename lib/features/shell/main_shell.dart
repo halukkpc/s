@@ -5,7 +5,6 @@ import '../../core/widgets/content_column.dart';
 
 import '../../core/utils/tr_date.dart';
 import '../../core/widgets/app_nav_bar.dart';
-import '../archive/archive_screen.dart';
 import '../game/presentation/game_launcher.dart';
 import '../home/home_screen.dart';
 import '../reminder/reminder_service.dart';
@@ -14,7 +13,8 @@ import '../settings/settings_screen.dart';
 import '../stats/stats_screen.dart';
 import '../tutorial/how_to_play_screen.dart';
 
-/// Alt menülü ana iskelet: Oyna · Arşiv · İstatistik · Ayarlar.
+/// Alt menülü ana iskelet: Oyna · İstatistik · Ayarlar. (Arşiv ana ekrandaki
+/// günlük bulmaca kartıdır.)
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
 
@@ -84,12 +84,7 @@ class _MainShellState extends ConsumerState<MainShell> {
       child: Scaffold(
         body: IndexedStack(
           index: _index,
-          children: const [
-            HomeScreen(),
-            ArchiveScreen(),
-            StatsScreen(),
-            SettingsScreen(),
-          ],
+          children: const [HomeScreen(), StatsScreen(), SettingsScreen()],
         ),
         bottomNavigationBar: AppNavBar(
           currentIndex: _index,

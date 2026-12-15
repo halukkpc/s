@@ -45,11 +45,11 @@ void main() {
 
     await tester.tap(find.text('Ayarlar').last);
     await settle();
-    await tester.tap(find.text('Hakkında'));
-    await settle();
+    // Hakkında ayrı bir menü değil: menülerin altında düz yazı.
+    expect(find.text('Hakkında'), findsNothing);
     await tester.ensureVisible(find.text('Lisanslar'));
     await settle();
-    expect(find.text('Sürüm 1.2.3 (45)'), findsOneWidget);
+    expect(find.text('Sudoku · Sürüm 1.2.3 (45)'), findsOneWidget);
 
     await tester.tap(find.text('Lisanslar'));
     await settle();

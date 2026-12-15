@@ -145,44 +145,160 @@ void main() {
     });
   });
 
-  testWidgets('yarım oyun varken yeni oyun onay ister', (tester) async {
+  testWidgets('yarım günlük ve yarım "Yeni oyun" birbirinin yerine geçmez', (
+    tester,
+  ) async {
     final container = await _pumpApp(tester);
+    GameState open() => container.read(gameControllerProvider)!;
+    void enter(GameState g) {
+      final cell = g.puzzle.givens.indexOf(0);
+      container.read(gameControllerProvider.notifier)
+        ..select(cell)
+        ..input(g.puzzle.solution[cell]);
+    }
+
+    // Günlüğe başla, bir rakam yaz, çık.
     await tester.tap(find.text('Başla'));
     await _settle(tester);
-    final dailyId = container.read(gameControllerProvider)!.session.id;
+    final daily = open();
+    enter(daily);
+    final dailyValues = List.of(open().values);
     await tester.tap(find.byTooltip('Geri'));
     await _settle(tester);
 
-    // Vazgeç: günlük oyun yerinde kalır.
+    // Yeni oyun: silme onayı yok, günlük kenara alınır.
     await tester.tap(find.text('Yeni oyun'));
     await _settle(tester);
     await tester.tap(find.text('Kolay').last);
+    await _settle(tester);
+    expect(find.text('Yarım oyun silinsin mi?'), findsNothing);
+    expect(find.byType(GameScreen), findsOneWidget);
+    final free = open();
+    expect(free.session.kind, GameKind.free);
+    enter(free);
+    final freeValues = List.of(open().values);
+    await tester.tap(find.byTooltip('Geri'));
+    await _settle(tester);
+
+    // Günlük kartı hâlâ "Devam et"; açınca aynı ilerleme gelir.
+    await tester.tap(find.text('Devam et'));
+    await _settle(tester);
+    expect(open().session.id, daily.session.id);
+    expect(open().values, dailyValues);
+    await tester.tap(find.byTooltip('Geri'));
+    await _settle(tester);
+
+    // "Yeni oyun": yarım serbest oyun sorulur, devam edilince o gelir.
+    await tester.tap(find.text('Yeni oyun'));
+    await _settle(tester);
+    expect(find.text('Yarım oyunun var'), findsOneWidget);
+    await tester.tap(find.text('Devam et').last);
+    await _settle(tester);
+    expect(open().session.id, free.session.id);
+    expect(open().values, freeValues);
+    await tester.tap(find.byTooltip('Geri'));
+    await _settle(tester);
+
+    // İkisi de ayrı kayıtlarda.
+    final prefs = container.read(sharedPreferencesProvider);
+    expect(
+      GameStorage.decode(prefs.getString(GameStorage.dailyKey))?.session.id,
+      daily.session.id,
+    );
+    expect(
+      GameStorage.decode(prefs.getString(GameStorage.key))?.session.id,
+      free.session.id,
+    );
+  });
+
+  testWidgets('aynı türden başka oyun açılırken silme onayı istenir', (
+    tester,
+  ) async {
+    final container = await _pumpApp(tester);
+    await tester.tap(find.text('Başla'));
+    await _settle(tester);
+    final todayId = container.read(gameControllerProvider)!.session.id;
+    await tester.tap(find.byTooltip('Geri'));
+    await _settle(tester);
+
+    // Önceki haftanın günü (başka bir günlük): yarım günlük silinsin mi?
+    await tester.tap(find.byTooltip('Önceki hafta'));
+    await _settle(tester);
+    await tester.tap(find.text('Başla'));
     await _settle(tester);
     expect(find.text('Yarım oyun silinsin mi?'), findsOneWidget);
     await tester.tap(find.text('Vazgeç'));
     await _settle(tester);
     expect(find.byType(GameScreen), findsNothing);
-    expect(container.read(gameControllerProvider)!.session.id, dailyId);
+    expect(
+      container.read(unfinishedGameProvider(GameKind.daily))?.session.id,
+      todayId,
+    );
 
-    // Aynı günlüğe dönmek sormaz.
-    await tester.tap(find.text('Devam et'));
-    await _settle(tester);
-    expect(find.text('Yarım oyun silinsin mi?'), findsNothing);
-    expect(find.byType(GameScreen), findsOneWidget);
-    await tester.tap(find.byTooltip('Geri'));
-    await _settle(tester);
-
-    // Onay: yeni oyun başlar.
-    await tester.tap(find.text('Yeni oyun'));
-    await _settle(tester);
-    await tester.tap(find.text('Kolay').last);
+    // Onaylanınca eski günlük silinir, yenisi başlar.
+    await tester.tap(find.text('Başla'));
     await _settle(tester);
     await tester.tap(find.text('Başlat'));
     await _settle(tester);
     expect(find.byType(GameScreen), findsOneWidget);
-    final game = container.read(gameControllerProvider)!;
-    expect(game.session.id, isNot(dailyId));
-    expect(game.puzzle.difficulty, Difficulty.easy);
+    expect(container.read(gameControllerProvider)!.session.id, isNot(todayId));
+  });
+
+  test('uygulama yeniden açılınca iki yarım oyun da geri gelir', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    ProviderContainer openApp() => ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    final dailySession = GameSession(
+      id: 'daily-2026-12-08',
+      title: 'Günün bulmacası',
+      subtitle: 'Orta',
+      dailyDate: _today,
+    );
+
+    final first = openApp();
+    first.read(gameControllerProvider.notifier)
+      ..start(dailySession, _puzzle)
+      ..select(2)
+      ..input(4)
+      ..start(_session, _puzzle) // serbest oyun: günlük kenara
+      ..select(3)
+      ..input(6);
+    first.dispose();
+
+    final second = openApp();
+    addTearDown(second.dispose);
+    final daily = second.read(unfinishedGameProvider(GameKind.daily))!;
+    final free = second.read(unfinishedGameProvider(GameKind.free))!;
+    expect(daily.session.id, dailySession.id);
+    expect(daily.values[2], 4);
+    expect(daily.values[3], 0);
+    expect(free.session.id, _session.id);
+    expect(free.values[3], 6);
+    expect(free.values[2], 0);
+  });
+
+  test('eski tek kayıttaki günlük oyun kendi kaydına taşınır', () async {
+    final s = GameState.initial(
+      GameSession(id: 'daily-x', title: 'G', subtitle: '', dailyDate: _today),
+      _puzzle,
+    );
+    SharedPreferences.setMockInitialValues({
+      GameStorage.key: GameStorage.encode(s),
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final c = ProviderContainer(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+    );
+    addTearDown(c.dispose);
+    expect(
+      c.read(unfinishedGameProvider(GameKind.daily))?.session.id,
+      'daily-x',
+    );
+    expect(c.read(unfinishedGameProvider(GameKind.free)), isNull);
+    expect(prefs.getString(GameStorage.key), isNull);
+    expect(prefs.getString(GameStorage.dailyKey), isNotNull);
   });
 
   testWidgets('bitiş: seri gösterilir, "Yeni oyun" aynı ekranda başlatır', (

@@ -15,7 +15,7 @@ class GameActionBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final game = ref.watch(gameControllerProvider)!;
     final c = ref.read(gameControllerProvider.notifier);
-    final locked = game.paused || game.completed;
+    final locked = game.paused || game.over;
 
     final hint = game.pendingHint;
     if (hint != null && !locked) {

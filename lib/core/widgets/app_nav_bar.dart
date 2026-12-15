@@ -11,7 +11,6 @@ class AppNavBar extends StatelessWidget {
 
   static const _items = [
     (Icons.grid_on_outlined, 'Oyna'),
-    (Icons.archive_outlined, 'Arşiv'),
     (Icons.bar_chart_rounded, 'İstatistik'),
     (Icons.settings_outlined, 'Ayarlar'),
   ];

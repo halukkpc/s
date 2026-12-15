@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/widgets/common.dart';
 import '../../core/widgets/square_toggle.dart';
+import '../game/application/game_state.dart';
 import '../game/domain/difficulty.dart';
 import '../game/presentation/game_launcher.dart';
 
@@ -48,44 +49,20 @@ Future<void> showNewGameSheet(
               ),
               Rule(),
               for (final d in Difficulty.values)
-                Semantics(
-                  button: true,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      GameLauncher.openNew(
-                        context,
-                        ref,
-                        d,
-                        zen: zen,
-                        replaceConfirmed: replaceConfirmed,
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(color: AppColors.cardBorder),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              d.label,
-                              style: AppText.body(18, weight: FontWeight.w600),
-                            ),
-                          ),
-                          Icon(
-                            Icons.chevron_right,
-                            size: 26,
-                            color: AppColors.navy,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                _DifficultyRow(
+                  difficulty: d,
+                  // Kâbus'ta Zen yok: yanlış hakkı Kâbus'un parçası.
+                  enabled: !(zen && d == Difficulty.nightmare),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    GameLauncher.openNew(
+                      context,
+                      ref,
+                      d,
+                      zen: zen,
+                      replaceConfirmed: replaceConfirmed,
+                    );
+                  },
                 ),
             ],
           ),
@@ -129,6 +106,67 @@ class _ZenRow extends StatelessWidget {
             const SizedBox(width: 12),
             SquareToggle(value: value, onChanged: onChanged),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Zorluk satırı. Kâbus'ta 3 yanlış hakkı olduğu yazılır; Zen açıkken Kâbus
+/// seçilemez.
+class _DifficultyRow extends StatelessWidget {
+  const _DifficultyRow({
+    required this.difficulty,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final Difficulty difficulty;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final note = difficulty != Difficulty.nightmare
+        ? null
+        : enabled
+        ? '${GameState.nightmareMistakes} yanlış hakkın var'
+        : 'Zen modunda oynanamaz';
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled ? onTap : null,
+        child: Opacity(
+          opacity: enabled ? 1 : 0.45,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 15),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: AppColors.cardBorder)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        difficulty.label,
+                        style: AppText.body(18, weight: FontWeight.w600),
+                      ),
+                      if (note != null)
+                        Text(
+                          note,
+                          style: AppText.body(13, color: AppColors.inkSoft),
+                        ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, size: 26, color: AppColors.navy),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -1,5 +1,16 @@
+import '../domain/difficulty.dart';
 import '../domain/hints.dart';
 import '../domain/puzzle.dart';
+
+/// Oyun türü: her türden aynı anda bir yarım oyun tutulur ve türler
+/// birbirinin yerine geçmez (günlük bulmaca "Yeni oyun"u silmez, tersi de).
+enum GameKind {
+  /// Günün ya da arşivden bir günün bulmacası.
+  daily,
+
+  /// "Yeni oyun" ile başlatılan bulmaca.
+  free,
+}
 
 /// Oyunun nereden açıldığı ve başlıkta ne yazacağı.
 class GameSession {
@@ -20,6 +31,8 @@ class GameSession {
 
   /// Günlük/arşiv bulmacasıysa ait olduğu gün.
   final DateTime? dailyDate;
+
+  GameKind get kind => dailyDate != null ? GameKind.daily : GameKind.free;
 }
 
 /// Geri alma için tahtanın bir anlık görüntüsü.
@@ -44,6 +57,7 @@ class GameState {
     required this.mistakes,
     required this.history,
     required this.completed,
+    this.lost = false,
     this.brush = 0,
     this.pendingHint,
   });
@@ -65,6 +79,9 @@ class GameState {
 
   static const maxHints = 3;
 
+  /// Kâbus seviyesinde yanlış hakkı; bu kadar yanlışta oyun kaybedilir.
+  static const nightmareMistakes = 3;
+
   final GameSession session;
   final Puzzle puzzle;
 
@@ -83,6 +100,18 @@ class GameState {
   final int mistakes;
   final List<GameSnapshot> history;
   final bool completed;
+
+  /// Yanlış hakkı doldu (yalnızca Kâbus): oyun kaybedildi.
+  final bool lost;
+
+  /// Oyun bitti mi (çözüldü ya da kaybedildi)? Bitmiş oyunda hamle yapılmaz.
+  bool get over => completed || lost;
+
+  /// Yanlış hakkı; sınır yoksa null. Yalnızca Kâbus'ta (Zen'de Kâbus yok).
+  int? get mistakeLimit =>
+      puzzle.difficulty == Difficulty.nightmare && !session.zen
+      ? nightmareMistakes
+      : null;
 
   /// Sabitlenen rakam (önce rakam, sonra hücre modu); 0 = yok.
   final int brush;
@@ -128,6 +157,7 @@ class GameState {
     int? mistakes,
     List<GameSnapshot>? history,
     bool? completed,
+    bool? lost,
     int? brush,
     HintStep? pendingHint,
     bool clearHint = false,
@@ -144,6 +174,7 @@ class GameState {
     mistakes: mistakes ?? this.mistakes,
     history: history ?? this.history,
     completed: completed ?? this.completed,
+    lost: lost ?? this.lost,
     brush: brush ?? this.brush,
     pendingHint: clearHint ? null : pendingHint ?? this.pendingHint,
   );

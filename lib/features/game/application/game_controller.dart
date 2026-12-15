@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/utils/tr_date.dart';
 import '../../archive/daily_records.dart';
@@ -16,8 +17,38 @@ final gameControllerProvider = NotifierProvider<GameController, GameState?>(
   GameController.new,
 );
 
+/// Açık olmayan türün yarım oyunu (ör. günlük bulmaca oynanırken kenara
+/// alınmış "Yeni oyun"). [GameController] yönetir.
+final parkedGameProvider = NotifierProvider<ParkedGame, GameState?>(
+  ParkedGame.new,
+);
+
+class ParkedGame extends Notifier<GameState?> {
+  @override
+  GameState? build() => _loadSaved(ref.read(sharedPreferencesProvider)).parked;
+
+  void set(GameState? game) => state = game;
+}
+
+/// [kind] türünün bitmemiş oyunu (açık olan ya da kenarda duran); yoksa null.
+final unfinishedGameProvider = Provider.family<GameState?, GameKind>((
+  ref,
+  kind,
+) {
+  for (final g in [
+    ref.watch(gameControllerProvider),
+    ref.watch(parkedGameProvider),
+  ]) {
+    if (g != null && g.session.kind == kind && !g.over) return g;
+  }
+  return null;
+});
+
 /// Aktif oyunu yönetir. Ekrandan çıkılınca oyun bellekte kalır, böylece
 /// ana sayfadan "Devam et" ile dönülebilir.
+///
+/// Her türden ([GameKind]) bir yarım oyun tutulur: biri açıkken ([state])
+/// diğeri kenarda ([parkedGameProvider]) bekler; ikisi ayrı kaydedilir.
 class GameController extends Notifier<GameState?> {
   static const _historyLimit = 200;
 
@@ -30,19 +61,46 @@ class GameController extends Notifier<GameState?> {
   GameState? build() {
     ref.onDispose(_stopTimer);
     listenSelf(_persist);
-    // Uygulama kapanmadan önce yarım kalan oyun duraklatılmış olarak döner.
-    final prefs = ref.read(sharedPreferencesProvider);
-    final saved = GameStorage.decode(prefs.getString(GameStorage.key));
-    if (saved == null) prefs.remove(GameStorage.key);
-    return saved;
+    // Uygulama kapanmadan önce yarım kalan oyunlar duraklatılmış olarak döner.
+    return _loadSaved(ref.read(sharedPreferencesProvider)).active;
+  }
+
+  GameState? get _parked => ref.read(parkedGameProvider);
+  void _setParked(GameState? g) => ref.read(parkedGameProvider.notifier).set(g);
+
+  /// [kind] türünün oyununu açık oyun yapar: açık olan (başka türdense)
+  /// kenara alınır, kenardaki bu türden oyun açılır. Bu türden oyun yoksa
+  /// açık oyun yoktur (null) ama diğer tür kenarda korunur.
+  void activate(GameKind kind) {
+    final s = state;
+    if (s != null && s.session.kind == kind) return;
+    final parked = _parked;
+    final incoming = parked != null && parked.session.kind == kind
+        ? parked
+        : null;
+    _stopTimer();
+    final park = s == null || s.over ? null : s.copyWith(paused: true);
+    if (park != null) {
+      // Son hâli (süre dahil) hemen kaydedilir.
+      ref
+          .read(sharedPreferencesProvider)
+          .setString(
+            GameStorage.keyFor(park.session.kind),
+            GameStorage.encode(park),
+          );
+    }
+    _setParked(park);
+    state = incoming;
   }
 
   /// Bitmemiş oyunu cihaza yazar; oyun bitince ya da atılınca kaydı siler.
   /// Yalnızca süre ilerlediyse her [_saveEverySeconds] saniyede bir yazar.
   void _persist(GameState? prev, GameState? next) {
     final prefs = ref.read(sharedPreferencesProvider);
-    if (next == null || next.completed) {
-      prefs.remove(GameStorage.key);
+    if (next == null) return; // kayıtlar discard/activate'te yönetilir
+    final key = GameStorage.keyFor(next.session.kind);
+    if (next.over) {
+      prefs.remove(key);
       return;
     }
     final onlyTick =
@@ -55,12 +113,33 @@ class GameController extends Notifier<GameState?> {
         prev.paused == next.paused &&
         prev.elapsedSeconds != next.elapsedSeconds;
     if (onlyTick && next.elapsedSeconds % _saveEverySeconds != 0) return;
-    prefs.setString(GameStorage.key, GameStorage.encode(next));
+    prefs.setString(key, GameStorage.encode(next));
   }
 
+  /// Yeni oyun başlatır. Aynı türden eski oyunun yerini alır; diğer türün
+  /// yarım oyunu kenara alınır, silinmez.
   void start(GameSession session, Puzzle puzzle) {
+    activate(session.kind);
     state = GameState.initial(session, puzzle);
     _startTimer();
+  }
+
+  /// Aynı bulmacayı baştan başlatır (ör. Kâbus'ta yanlış hakkı dolunca).
+  void restart() {
+    final s = state;
+    if (s == null) return;
+    final old = s.session;
+    // Yeni oturum nesnesi: ekran bunu yeni bir oyun olarak görür.
+    start(
+      GameSession(
+        id: old.id,
+        title: old.title,
+        subtitle: old.subtitle,
+        dailyDate: old.dailyDate,
+        zen: old.zen,
+      ),
+      s.puzzle,
+    );
   }
 
   void select(int index) {
@@ -190,14 +269,14 @@ class GameController extends Notifier<GameState?> {
   void pause() {
     final s = state;
     // Zen'de süre tutulmadığı için duraklatma da yok.
-    if (s == null || s.paused || s.completed || s.session.zen) return;
+    if (s == null || s.paused || s.over || s.session.zen) return;
     _stopTimer();
     state = s.copyWith(paused: true);
   }
 
   void resume() {
     final s = state;
-    if (s == null || s.completed) return;
+    if (s == null || s.over) return;
     if (s.paused) state = s.copyWith(paused: false);
     _startTimer();
   }
@@ -222,12 +301,17 @@ class GameController extends Notifier<GameState?> {
 
     final wrong = digit != s.puzzle.solution[i];
     final completed = _matches(values, s.puzzle.solution);
+    final mistakes = countMistake && wrong ? s.mistakes + 1 : s.mistakes;
+    // Kâbus: yanlış hakkı dolunca oyun kaybedilir.
+    final limit = s.mistakeLimit;
+    final lost = limit != null && mistakes >= limit;
     var next = s.copyWith(
       values: values,
       notes: notes,
       history: history,
-      mistakes: countMistake && wrong ? s.mistakes + 1 : s.mistakes,
+      mistakes: mistakes,
       completed: completed,
+      lost: lost,
       clearHint: true,
     );
     // Dokuzu da yerleşen rakamın sabitlemesi kalkar (Zen'de doğruluk gizli).
@@ -240,12 +324,18 @@ class GameController extends Notifier<GameState?> {
     if (completed) lastCompletion = _summarize(next);
     state = next;
     if (completed) _onCompleted(next);
+    if (lost) _stopTimer();
   }
 
-  /// Bellekteki oyunu atar (ör. veriler sıfırlanınca).
+  /// Bellekteki ve kayıtlı tüm oyunları atar (ör. veriler sıfırlanınca).
   void discard() {
     _stopTimer();
+    _setParked(null);
     state = null;
+    final prefs = ref.read(sharedPreferencesProvider);
+    for (final kind in GameKind.values) {
+      prefs.remove(GameStorage.keyFor(kind));
+    }
   }
 
   /// Son biten oyunun rekor/seri bilgisi (bitiş penceresi için).
@@ -305,7 +395,7 @@ class GameController extends Notifier<GameState?> {
 
   GameState? _active() {
     final s = state;
-    if (s == null || s.paused || s.completed) return null;
+    if (s == null || s.paused || s.over) return null;
     return s;
   }
 
@@ -332,7 +422,7 @@ class GameController extends Notifier<GameState?> {
     if (state?.session.zen ?? false) return; // Zen'de süre tutulmaz.
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       final s = state;
-      if (s == null || s.paused || s.completed) return;
+      if (s == null || s.paused || s.over) return;
       state = s.copyWith(elapsedSeconds: s.elapsedSeconds + 1);
     });
   }
@@ -352,4 +442,27 @@ class CompletionSummary {
 
   /// Bugünün bulmacasıysa, bu çözümle birlikte kesintisiz gün sayısı.
   final int? streak;
+}
+
+/// Kayıtlı yarım oyunlar: açılışta açık olan (günlük öncelikli) ve kenardaki.
+/// Bozuk kayıtlar silinir. Eski sürümün tek kaydındaki günlük oyun kendi
+/// kaydına taşınır. Aynı kayıtlarla her çağrıda aynı sonucu verir.
+({GameState? active, GameState? parked}) _loadSaved(SharedPreferences prefs) {
+  GameState? load(String key) {
+    final saved = GameStorage.decode(prefs.getString(key));
+    if (saved == null) prefs.remove(key);
+    return saved;
+  }
+
+  var daily = load(GameStorage.dailyKey);
+  var free = load(GameStorage.key);
+  if (free != null && free.session.kind == GameKind.daily) {
+    if (daily == null) {
+      daily = free;
+      prefs.setString(GameStorage.dailyKey, GameStorage.encode(daily));
+    }
+    free = null;
+    prefs.remove(GameStorage.key);
+  }
+  return (active: daily ?? free, parked: daily == null ? null : free);
 }

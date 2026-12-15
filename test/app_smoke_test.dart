@@ -41,9 +41,8 @@ void main() {
     expect(find.byTooltip('Önceki hafta'), findsOneWidget);
     expect(find.text('Başla'), findsOneWidget);
 
-    await tester.tap(find.text('Arşiv'));
-    await settle();
-    expect(find.text('Arşiv'), findsNWidgets(2)); // menü + başlık
+    // Arşiv menüde değil: ana ekrandaki kartın kendisi.
+    expect(find.text('Arşiv'), findsNothing);
 
     await tester.tap(find.text('İstatistik'));
     await settle();
@@ -92,7 +91,7 @@ void main() {
 
     expect(find.text('Zen modu · Orta'), findsOneWidget);
     expect(find.textContaining('/81 dolu'), findsNothing);
-    expect(find.textContaining('kaldı'), findsNothing);
+    expect(find.textContaining(RegExp(r'^\(\d\)$')), findsNothing);
     expect(find.byTooltip('Duraklat'), findsNothing);
   });
 }

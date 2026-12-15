@@ -15,10 +15,14 @@ import '../game/application/game_controller.dart';
 import '../game/application/game_state.dart';
 import '../game/data/puzzle_repository.dart';
 import '../game/presentation/game_launcher.dart';
+import '../stats/game_history.dart';
+import 'buy_sheet.dart';
+import 'greeting.dart';
 import 'new_game_sheet.dart';
 
-/// Ana ekran: günlük bulmaca kartı (hafta şeridi, büyük tahta, tarih ve Başla),
-/// altında "Yeni oyun" (yarım oyun varsa önce devam edilsin mi diye sorar).
+/// Ana ekran: günlük bulmaca kartı (aynı zamanda arşiv: ay başlığı, hafta
+/// şeridi ve oklarla geçmiş günler; büyük tahta ve Başla), altında "Yeni oyun"
+/// (yarım oyun varsa önce devam edilsin mi diye sorar). Sağ üstte Satın al.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -32,10 +36,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// Hafta şeridinde seçili gün; null ise bugün.
   DateTime? _picked;
 
-  /// Karttaki tahta önizlemesi: kart içinin yaklaşık üçte ikisi.
+  final _random = math.Random();
+
+  /// Gösterilen selamlama ve seçildiği durum: durum aynı kaldıkça her
+  /// yeniden çizimde değişmesin diye saklanır.
+  Greeting? _greeting;
+  String? _greetingKey;
+
+  Greeting _greetingFor(GreetingContext ctx) {
+    if (_greetingKey != ctx.key || _greeting == null) {
+      _greetingKey = ctx.key;
+      _greeting = pickGreeting(ctx, _random);
+    }
+    return _greeting!;
+  }
+
+  /// Arşivde geriye kaç ay gidilebileceği.
+  static const monthsBack = 12;
+
+  /// Karttaki tahta önizlemesi: kart içinin yaklaşık dörtte üçü.
   static double _boardSizeFor(double screenWidth) {
     final content = math.min(screenWidth, ContentColumn.maxWidth) - 40 - 34;
-    return (content * 0.63).clamp(180.0, 270.0);
+    return (content * 0.74).clamp(200.0, 320.0);
   }
 
   @override
@@ -46,169 +68,219 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ? _picked!
         : today;
 
-    // Bulmaca hazırlanırken tahta boş görünür; zorluk üretimden bağımsızdır.
+    // Arşivin en eski günü: [monthsBack] ay öncesinin ilk günü.
+    final earliest = DateTime(today.year, today.month - monthsBack);
+    final canGoBack = !_mondayOf(selected)
+        .isBefore(_mondayOf(earliest).add(const Duration(days: 7)));
+
+    // Bulmaca hazırlanırken tahta boş görünür.
     final daily = ref.watch(dailyPuzzleProvider(selected)).value;
-    final difficulty = ref
-        .watch(puzzleRepositoryProvider)
-        .dailyDifficulty(selected);
     final givens = daily?.givens ?? _emptyBoard;
-    final game = ref.watch(gameControllerProvider);
+    // Günlük ve "Yeni oyun" ayrı tutulur; biri diğerinin yerine geçmez.
+    final dailyGame = ref.watch(unfinishedGameProvider(GameKind.daily));
+    final freeGame = ref.watch(unfinishedGameProvider(GameKind.free));
     final records = ref.watch(dailyRecordsProvider);
 
-    final isSelectedDaily =
-        game != null && game.session.id == GameLauncher.dailyId(selected);
-    final activeDaily = isSelectedDaily ? game : null;
-    final inProgress = activeDaily != null && !activeDaily.completed;
+    final selectedId = GameLauncher.dailyId(selected);
+    final open = ref.watch(gameControllerProvider);
+    // Tahta önizlemesinde seçili günün oyunu (yarım ya da az önce bitmiş).
+    final activeDaily = dailyGame?.session.id == selectedId
+        ? dailyGame
+        : open?.session.id == selectedId
+        ? open
+        : null;
+    final inProgress = dailyGame?.session.id == selectedId;
     final solved = records.containsKey(TrDate.key(selected)) && !inProgress;
 
-    // Bellekte tek bir aktif oyun tutulur; seçili günün bulmacası değilse ve
-    // bitmemişse "Yeni oyun"a basınca devam edilip edilmeyeceği sorulur.
-    final unfinished = game != null && !game.completed && !isSelectedDaily
-        ? game
-        : null;
+    // Yarım bir "Yeni oyun" varsa "Yeni oyun"a basınca devam edilip
+    // edilmeyeceği sorulur. Yarım günlük bulmaca buna karışmaz.
+    final unfinished = freeGame;
 
-    // "Kolay · Süre 05:12 · 3 gün seri": seri yalnızca bugünün kartında.
+    // "Süre 05:12 · 3 gün seri": seri yalnızca bugünün kartında. Zorluk
+    // yazılmaz.
     final isToday = TrDate.sameDay(selected, today);
     final streak = currentStreak(records, today);
     final summary = [
-      difficulty.label,
       if (solved) 'Süre ${formatClock(records[TrDate.key(selected)]!)}',
       if (isToday && streak > 0) '$streak gün seri',
     ].join(' · ');
 
     void openDaily() => GameLauncher.openDaily(context, ref, selected);
 
+    final greeting = _greetingFor(
+      GreetingContext(
+        hour: ref.watch(clockProvider)().hour,
+        firstVisit:
+            records.isEmpty &&
+            ref.watch(gameHistoryProvider).isEmpty &&
+            open == null &&
+            dailyGame == null &&
+            freeGame == null,
+        solvedToday: records.containsKey(TrDate.key(today)),
+        unfinished: dailyGame != null || freeGame != null,
+        streak: streak,
+      ),
+    );
+
+    // Ekran üç bölmedir: üstte selamlama, altta menü (MainShell'deki gezinme
+    // çubuğu), arada kalan orta bölmenin tam ortasında günlük kart ve
+    // "Yeni oyun". Kartlar sığmazsa (küçük ekran, büyük yazı) sayfa kayar.
     return SafeArea(
-      child: SingleChildScrollView(
-        // Üstte biraz nefes payı.
-        padding: const EdgeInsets.fromLTRB(20, 52, 20, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AppCard(
-              padding: const EdgeInsets.fromLTRB(10, 16, 16, 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
+            sliver: SliverToBoxAdapter(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Hafta şeridi; oklarla önceki haftalara geçilir, gelecek
-                  // haftaya gidilemez.
-                  Row(
-                    children: [
-                      _WeekArrow(
-                        icon: Icons.chevron_left,
-                        tooltip: 'Önceki hafta',
-                        onPressed: () => setState(
-                          () => _picked = DateTime(
-                            selected.year,
-                            selected.month,
-                            selected.day - 7,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: _WeekStrip(
-                          today: today,
-                          selected: selected,
-                          solved: (d) => records.containsKey(TrDate.key(d)),
-                          onSelect: (d) => setState(() => _picked = d),
-                        ),
-                      ),
-                      _WeekArrow(
-                        icon: Icons.chevron_right,
-                        tooltip: 'Sonraki hafta',
-                        onPressed: _mondayOf(selected) == _mondayOf(today)
-                            ? null
-                            : () => setState(() {
-                                final next = DateTime(
-                                  selected.year,
-                                  selected.month,
-                                  selected.day + 7,
-                                );
-                                _picked = next.isAfter(today) ? today : next;
-                              }),
-                      ),
-                    ],
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(6, 14, 0, 16),
-                    child: Rule(),
-                  ),
-                  // Büyük tahta önizlemesi; dokununca bulmaca açılır.
-                  Center(
-                    child: Semantics(
-                      button: true,
-                      label: 'Bulmacayı aç',
-                      child: GestureDetector(
-                        onTap: openDaily,
-                        child: MiniBoard(
-                          size: _boardSizeFor(MediaQuery.sizeOf(context).width),
-                          values: activeDaily?.values ?? givens,
-                          givens: givens,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  // Altta solda tarih ve özet, sağda buton.
-                  Padding(
-                    padding: const EdgeInsets.only(left: 6),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  TrDate.dayMonth(selected),
-                                  maxLines: 1,
-                                  style: AppText.title(28),
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                summary,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppText.body(
-                                  14,
-                                  weight: FontWeight.w500,
-                                  color: AppColors.inkSoft,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        SizedBox(
-                          width: 148,
-                          child: PrimaryButton(
-                            label: solved
-                                ? 'Çözüldü'
-                                : inProgress
-                                ? 'Devam et'
-                                : 'Başla',
-                            height: 52,
-                            icon: solved ? Icons.check : null,
-                            onPressed: openDaily,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  Expanded(child: _GreetingHeader(greeting: greeting)),
+                  const SizedBox(width: 12),
+                  _BuyButton(onPressed: () => showBuySheet(context)),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-            OutlineButton(
-              label: 'Yeni oyun',
-              height: 62,
-              onPressed: () => _newGame(unfinished),
+          ),
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppCard(
+                      padding: const EdgeInsets.fromLTRB(10, 16, 16, 18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Kart aynı zamanda arşiv: ay başlığı nerede
+                          // olunduğunu söyler, dokununca bugüne döner.
+                          _MonthTitle(
+                            date: selected,
+                            onToday: isToday
+                                ? null
+                                : () => setState(() => _picked = null),
+                          ),
+                          const SizedBox(height: 10),
+                          // Hafta şeridi; oklarla önceki haftalara (en çok
+                          // [monthsBack] ay) geçilir, gelecek haftaya gidilemez.
+                          Row(
+                            children: [
+                              _WeekArrow(
+                                icon: Icons.chevron_left,
+                                tooltip: 'Önceki hafta',
+                                onPressed: !canGoBack
+                                    ? null
+                                    : () => setState(
+                                        () => _picked = DateTime(
+                                          selected.year,
+                                          selected.month,
+                                          selected.day - 7,
+                                        ),
+                                      ),
+                              ),
+                              Expanded(
+                                child: _WeekStrip(
+                                  today: today,
+                                  selected: selected,
+                                  solved: (d) =>
+                                      records.containsKey(TrDate.key(d)),
+                                  onSelect: (d) => setState(() => _picked = d),
+                                ),
+                              ),
+                              _WeekArrow(
+                                icon: Icons.chevron_right,
+                                tooltip: 'Sonraki hafta',
+                                onPressed:
+                                    _mondayOf(selected) == _mondayOf(today)
+                                    ? null
+                                    : () => setState(() {
+                                        final next = DateTime(
+                                          selected.year,
+                                          selected.month,
+                                          selected.day + 7,
+                                        );
+                                        _picked = next.isAfter(today)
+                                            ? today
+                                            : next;
+                                      }),
+                              ),
+                            ],
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(6, 14, 0, 16),
+                            child: Rule(),
+                          ),
+                          // Büyük tahta önizlemesi; dokununca bulmaca açılır.
+                          Center(
+                            child: Semantics(
+                              button: true,
+                              label: 'Bulmacayı aç',
+                              child: GestureDetector(
+                                onTap: openDaily,
+                                child: MiniBoard(
+                                  size: _boardSizeFor(
+                                    MediaQuery.sizeOf(context).width,
+                                  ),
+                                  values: activeDaily?.values ?? givens,
+                                  givens: givens,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          // Altta (varsa) tek satırda özet (süre, seri),
+                          // altında tam genişlikte buton. Tarih hafta
+                          // şeridinde seçili gün olarak zaten görünüyor.
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (summary.isNotEmpty) ...[
+                                  Text(
+                                    summary,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppText.body(
+                                      14,
+                                      weight: FontWeight.w500,
+                                      color: AppColors.inkSoft,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                ],
+                                PrimaryButton(
+                                  label: solved
+                                      ? 'Çözüldü'
+                                      : inProgress
+                                      ? 'Devam et'
+                                      : 'Başla',
+                                  centered: true,
+                                  height: 52,
+                                  icon: solved ? Icons.check : null,
+                                  onPressed: openDaily,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    OutlineButton(
+                      label: 'Yeni oyun',
+                      height: 62,
+                      onPressed: () => _newGame(unfinished),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -229,7 +301,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       confirmLabel: 'Devam et',
     );
     if (resume == null || !mounted) return;
-    if (resume) return GameLauncher.resume(context);
+    if (resume) return GameLauncher.resumeKind(context, ref, GameKind.free);
     return showNewGameSheet(context, ref, replaceConfirmed: true);
   }
 }
@@ -380,4 +452,121 @@ class _WeekArrow extends StatelessWidget {
 String _unfinishedName(GameState g) {
   final date = g.session.dailyDate;
   return date == null ? '' : '${TrDate.dayMonth(date)} bulmacası · ';
+}
+
+/// Ekranın üst solundaki selamlama: "Günaydın" ve altında duruma göre bir satır.
+class _GreetingHeader extends StatelessWidget {
+  const _GreetingHeader({required this.greeting});
+
+  final Greeting greeting;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(greeting.title, style: AppText.title(26)),
+            const SizedBox(height: 4),
+            Text(
+              greeting.line,
+              style: AppText.body(15, color: AppColors.muted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Kartın üstündeki ay başlığı ("Aralık 2026"). Geçmiş bir gün seçiliyken
+/// yanında "Bugün" görünür; dokununca bugüne dönülür.
+class _MonthTitle extends StatelessWidget {
+  const _MonthTitle({required this.date, required this.onToday});
+
+  final DateTime date;
+  final VoidCallback? onToday;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = Text(
+      '${TrDate.monthName(date.month)} ${date.year}',
+      style: AppText.body(16, weight: FontWeight.w600, color: AppColors.ink),
+    );
+    return SizedBox(
+      height: 32,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Başlık her zaman tam ortada (simetri); "Bugün" sağda durur.
+          Semantics(header: true, child: title),
+          if (onToday != null)
+            Positioned(
+              right: 0,
+              child: TextButton(
+                onPressed: onToday,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(44, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  foregroundColor: AppColors.navy,
+                ),
+                child: Text(
+                  'Bugün',
+                  style: AppText.body(
+                    14,
+                    weight: FontWeight.w600,
+                    color: AppColors.navy,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Sağ üstteki "Satın al": vurgu renginde, göze çarpan küçük hap düğme.
+class _BuyButton extends StatelessWidget {
+  const _BuyButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Material(
+        color: AppColors.accent,
+        shape: const StadiumBorder(),
+        elevation: 2,
+        shadowColor: AppColors.accent.withValues(alpha: 0.5),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 9, 14, 9),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.workspace_premium, size: 18, color: Colors.white),
+                const SizedBox(width: 6),
+                Text(
+                  'Satın al',
+                  style: AppText.body(
+                    14,
+                    weight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

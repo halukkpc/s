@@ -66,7 +66,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
       SystemSound.play(SystemSoundType.click);
     }
     if (!settings.haptics) return;
-    if (next.completed && !prev.completed) {
+    if ((next.completed && !prev.completed) || (next.lost && !prev.lost)) {
       HapticFeedback.heavyImpact();
     } else if (next.mistakes > prev.mistakes &&
         settings.showErrors &&
@@ -87,6 +87,14 @@ class _GameScreenState extends ConsumerState<GameScreen> {
         if (next && previous == false && game != null) _showCompleted(game);
       },
     );
+
+    ref.listen<bool>(gameControllerProvider.select((g) => g?.lost ?? false), (
+      previous,
+      next,
+    ) {
+      final game = ref.read(gameControllerProvider);
+      if (next && previous == false && game != null) _showLost(game);
+    });
 
     ref.listen<GameState?>(gameControllerProvider, _haptic);
 
@@ -228,6 +236,87 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     );
   }
 
+  /// Kâbus'ta yanlış hakkı dolunca: aynı bulmacayı baştan dene, yeni Kâbus
+  /// bulmacası ya da ana sayfa.
+  Future<void> _showLost(GameState game) async {
+    final choice = await showDialog<_LostChoice>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        void close(_LostChoice c) => Navigator.of(dialogContext).pop(c);
+        return Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: BorderSide(color: AppColors.cardBorder),
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  game.session.subtitle,
+                  style: AppText.body(
+                    15,
+                    weight: FontWeight.w500,
+                    color: AppColors.inkSoft,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text('Hakların bitti', style: AppText.title(30)),
+                const SizedBox(height: 12),
+                Text(
+                  'Kâbus seviyesinde yalnızca ${game.mistakeLimit} yanlış '
+                  'hakkın var. Bu bulmacayı kaybettin.',
+                  style: AppText.body(16, color: AppColors.inkSoft),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Pill('Süre ${formatClock(game.elapsedSeconds)}'),
+                    Pill('${game.filledCount}/81 dolu'),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                PrimaryButton(
+                  label: 'Baştan dene',
+                  onPressed: () => close(_LostChoice.retry),
+                ),
+                const SizedBox(height: 10),
+                OutlineButton(
+                  label: 'Yeni bulmaca',
+                  onPressed: () => close(_LostChoice.newGame),
+                ),
+                const SizedBox(height: 10),
+                OutlineButton(
+                  label: 'Ana sayfa',
+                  onPressed: () => close(_LostChoice.home),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    switch (choice) {
+      case _LostChoice.retry:
+        ref.read(gameControllerProvider.notifier).restart();
+      case _LostChoice.newGame:
+        GameLauncher.startNew(
+          context,
+          ref,
+          game.puzzle.difficulty,
+          confirm: true,
+        );
+      case _LostChoice.home || null:
+        Navigator.of(context).pop();
+    }
+  }
+
   Future<void> _showCompleted(GameState game) async {
     final summary = ref.read(gameControllerProvider.notifier).lastCompletion;
     final streak = summary?.streak;
@@ -324,11 +413,13 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
     if (newGame ?? false) {
       // Aynı zorlukta (ve zen ise yine zen) yeni bulmaca, aynı ekranda.
+      // Günlük bitince kenarda yarım bir "Yeni oyun" olabilir: silinmeden sor.
       GameLauncher.startNew(
         context,
         ref,
         game.puzzle.difficulty,
         zen: game.session.zen,
+        confirm: true,
       );
     } else {
       Navigator.of(context).pop();
@@ -398,7 +489,7 @@ class _Header extends ConsumerWidget {
                 _RoundButton(
                   tooltip: game.paused ? 'Devam et' : 'Duraklat',
                   icon: game.paused ? Icons.play_arrow : Icons.pause,
-                  onPressed: game.completed
+                  onPressed: game.over
                       ? null
                       : ref.read(gameControllerProvider.notifier).togglePause,
                 ),
@@ -513,7 +604,10 @@ class _CheckPainter extends CustomPainter {
       old.progress != progress || old.color != color;
 }
 
-/// "42/81 dolu" ve giriş modu (sabit rakam, not/sayı).
+enum _LostChoice { retry, newGame, home }
+
+/// "42/81 dolu", Kâbus'ta kalan yanlış hakkı ve giriş modu (sabit rakam,
+/// not/sayı).
 class _StatusRow extends StatelessWidget {
   const _StatusRow({required this.game});
 
@@ -532,6 +626,10 @@ class _StatusRow extends StatelessWidget {
             color: AppColors.inkSoft,
           ),
         ),
+        if (game.mistakeLimit case final limit?) ...[
+          const SizedBox(width: 12),
+          _MistakeMeter(used: game.mistakes, limit: limit),
+        ],
         const Spacer(),
         Text(
           [
@@ -545,6 +643,37 @@ class _StatusRow extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Kâbus'taki yanlış hakları: her hak bir kalp; kullanılanlar boş.
+class _MistakeMeter extends StatelessWidget {
+  const _MistakeMeter({required this.used, required this.limit});
+
+  final int used;
+  final int limit;
+
+  @override
+  Widget build(BuildContext context) {
+    final left = (limit - used).clamp(0, limit);
+    return Semantics(
+      label: 'Yanlış hakkı: $left / $limit kaldı',
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var k = 0; k < limit; k++)
+            Padding(
+              padding: const EdgeInsets.only(right: 2),
+              child: Icon(
+                k < left ? Icons.favorite : Icons.favorite_border,
+                size: 16,
+                color: k < left ? AppColors.accent : AppColors.disabled,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

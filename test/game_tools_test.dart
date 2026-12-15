@@ -204,13 +204,16 @@ void main() {
 
     await tester.tap(find.byTooltip('Önceki hafta'));
     await _settle(tester);
-    expect(find.text('1 Aralık'), findsOneWidget);
+    // Önceki haftada aynı gün (1 Aralık) seçilir: çözülmüş, süresi görünür.
     expect(find.text('Çözüldü'), findsOneWidget);
     expect(find.textContaining('Süre 05:12'), findsOneWidget);
 
+    // Bu haftaya (8 Aralık, çözülmemiş) dönülür.
     await tester.tap(find.byTooltip('Sonraki hafta'));
     await _settle(tester);
-    expect(find.text('8 Aralık'), findsOneWidget);
+    expect(find.text('Çözüldü'), findsNothing);
+    expect(find.textContaining('Süre'), findsNothing);
+    expect(find.text('Başla'), findsOneWidget);
   });
 
   testWidgets('yatay tablette tahta ve tuşlar yan yana', (tester) async {

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/tr_date.dart';
 import '../../../sudoku_core/generate.dart';
+import '../../../sudoku_core/rng.dart';
 import '../domain/difficulty.dart';
 import '../domain/puzzle.dart';
 
@@ -63,14 +64,45 @@ class GeneratedPuzzleRepository implements PuzzleRepository {
   /// Zorluk başına önceden üretilmiş sıradaki bulmaca.
   final _next = <Difficulty, Future<Puzzle>>{};
 
-  /// Hafta boyunca zorluk artar: pazartesi kolay, pazar uzman.
+  /// Günlük bulmacada çıkabilecek zorluklar.
+  static const dailyDifficulties = [
+    Difficulty.easy,
+    Difficulty.medium,
+    Difficulty.hard,
+    Difficulty.expert,
+  ];
+
+  /// Günün zorluğu rastgele görünür ama yıl boyunca dengelidir: her yılın
+  /// bir zorluk takvimi vardır; 365 (artık yılda 366) gün dört zorluğa
+  /// olabildiğince eşit bölünür (91–92 gün) ve yıla özgü tohumla karıştırılır.
+  /// Aynı gün her cihazda ve her açılışta aynı zorluk çıkar.
   @override
-  Difficulty dailyDifficulty(DateTime date) => switch (date.weekday) {
-    DateTime.monday || DateTime.tuesday => Difficulty.easy,
-    DateTime.wednesday || DateTime.thursday => Difficulty.medium,
-    DateTime.friday || DateTime.saturday => Difficulty.hard,
-    _ => Difficulty.expert,
-  };
+  Difficulty dailyDifficulty(DateTime date) =>
+      _yearPlan(date.year)[TrDate.dayOfYear(date) - 1];
+
+  static const _difficultySalt = 0x5BD1E995;
+
+  /// Yılların zorluk takvimleri (bir kez kurulur).
+  static final _plans = <int, List<Difficulty>>{};
+
+  static List<Difficulty> _yearPlan(int year) => _plans.putIfAbsent(year, () {
+    final days = DateTime.utc(year + 1).difference(DateTime.utc(year)).inDays;
+    final rng = Rng(year ^ _difficultySalt);
+    // Bölünmeyen artan günler (ör. 365 = 4 × 91 + 1) her yıl farklı
+    // zorluklara gitsin diye zorluk sırası da karıştırılır.
+    final order = List.of(dailyDifficulties);
+    rng.shuffle(order);
+    final n = order.length;
+    final plan = [
+      for (var k = 0; k < n; k++)
+        for (var i = 0; i < days ~/ n + (k < days % n ? 1 : 0); i++) order[k],
+    ];
+    rng.shuffle(plan);
+    return List.unmodifiable(plan);
+  });
+
+  static int _dailySeed(DateTime date) =>
+      date.year * 10000 + date.month * 100 + date.day;
 
   @override
   Future<Puzzle> daily(DateTime date) {
@@ -79,7 +111,7 @@ class GeneratedPuzzleRepository implements PuzzleRepository {
       final future = _make(
         'daily-$key',
         dailyDifficulty(date),
-        date.year * 10000 + date.month * 100 + date.day,
+        _dailySeed(date),
       );
       // Hata olursa bir dahaki istekte yeniden denensin.
       future.then<void>(
