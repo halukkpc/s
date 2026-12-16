@@ -94,7 +94,16 @@ void main() {
         await tester.tap(find.text(tab).last);
         await settle();
       }
-      for (final page in ['Oyun', 'Görünüm', 'Hatırlatma', 'Veriler']) {
+      for (final page in [
+        'Oyun',
+        'Görünüm',
+        'Hatırlatma',
+        'Teknikler',
+        'Veriler',
+      ]) {
+        // Büyük yazıda alttaki satırlar ekranın dışında kalabilir.
+        await tester.ensureVisible(find.text(page));
+        await settle();
         await tester.tap(find.text(page));
         await settle();
         await tester.tap(find.byTooltip('Geri'));

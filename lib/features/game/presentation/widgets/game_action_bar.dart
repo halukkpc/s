@@ -3,7 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text.dart';
+import '../../../techniques/lessons.dart';
+import '../../../techniques/techniques_screen.dart';
+import '../../../../sudoku_core/logic/step.dart' show Technique;
 import '../../application/game_controller.dart';
+import '../../application/game_tips.dart';
 
 /// Geri al · Not · İpucu
 class GameActionBar extends ConsumerWidget {
@@ -19,10 +23,57 @@ class GameActionBar extends ConsumerWidget {
 
     final hint = game.pendingHint;
     if (hint != null && !locked) {
+      // Önce ipucunun asıl tekniği (eleme), dersi yoksa yerleştiren tekli.
+      final lesson = lessonFor(hint.support) ?? lessonFor(hint.technique);
       return _HintCard(
         reason: hint.reason,
         onWrite: c.revealHint,
         onClose: c.dismissHint,
+        onLearn: lesson == null
+            ? null
+            : () => _openOverGame(context, ref, LessonScreen(lesson: lesson)),
+      );
+    }
+
+    // Bir kez çıkan oyun ipucu (bkz. GameTip): işlem çubuğunun yerinde,
+    // tahta yerinden oynamasın diye aynı yükseklikte.
+    final tip = ref.watch(gameTipProvider);
+    if (tip != null && !locked) {
+      final tips = ref.read(gameTipProvider.notifier);
+      final (text, action, page) = switch (tip) {
+        GameTip.nightmare => (
+          'Kâbus’ta 3 yanlış hakkın var; üçüncüde oyun biter. Emin '
+              'olmadığın yere not al.',
+          null,
+          null,
+        ),
+        GameTip.firstMistake => (
+          'Altı çizili rakam yanlış. Sil ile silip yeniden dene.',
+          null,
+          null,
+        ),
+        GameTip.stuck => (
+          'Takıldın mı? İpucu nedenini de söyler; Teknikler’de çözüm '
+              'yollarını öğrenebilirsin.',
+          'Teknikler',
+          const TechniquesScreen(),
+        ),
+        GameTip.stuckIntersections => (
+          'Takıldın mı? Bu seviyede kesişim tekniği çok işe yarar.',
+          'Öğren',
+          LessonScreen(lesson: lessonFor(Technique.pointing)!),
+        ),
+      };
+      return _TipCard(
+        text: text,
+        actionLabel: action,
+        onAction: page == null
+            ? null
+            : () {
+                tips.dismiss();
+                _openOverGame(context, ref, page);
+              },
+        onClose: tips.dismiss,
       );
     }
 
@@ -124,25 +175,43 @@ class _HintCard extends StatelessWidget {
     required this.reason,
     required this.onWrite,
     required this.onClose,
+    required this.onLearn,
   });
 
   final String reason;
   final VoidCallback onWrite;
   final VoidCallback onClose;
 
+  /// İpucunun tekniğini anlatan dersi açar; dersi yoksa null.
+  final VoidCallback? onLearn;
+
   @override
   Widget build(BuildContext context) {
     return Container(
       height: GameActionBar.height,
-      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      padding: EdgeInsets.fromLTRB(onLearn == null ? 14 : 4, 6, 6, 6),
       decoration: BoxDecoration(
         color: AppColors.navySoft,
         borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
         children: [
-          Icon(Icons.lightbulb_outline, size: 22, color: AppColors.navy),
-          const SizedBox(width: 10),
+          if (onLearn == null) ...[
+            Icon(Icons.lightbulb_outline, size: 22, color: AppColors.navy),
+            const SizedBox(width: 10),
+          ] else
+            // Ders varsa ampulün yerinde "bu teknik hakkında" düğmesi.
+            IconButton(
+              tooltip: 'Bu teknik hakkında',
+              onPressed: onLearn,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 36, height: 44),
+              icon: Icon(
+                Icons.school_outlined,
+                size: 22,
+                color: AppColors.navy,
+              ),
+            ),
           Expanded(
             child: Semantics(
               liveRegion: true,
@@ -182,6 +251,110 @@ class _HintCard extends StatelessWidget {
               ),
             ),
           ),
+          IconButton(
+            tooltip: 'Kapat',
+            onPressed: onClose,
+            icon: Icon(Icons.close, size: 20, color: AppColors.navy),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// [page]'i oyunun üstüne açar. Açıkken süre işlemez; dönünce oyun kaldığı
+/// yerden sürer.
+Future<void> _openOverGame(
+  BuildContext context,
+  WidgetRef ref,
+  Widget page,
+) async {
+  final c = ref.read(gameControllerProvider.notifier);
+  c.pause();
+  await Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => page));
+  c.resume();
+}
+
+/// Bir kez çıkan oyun ipucu; isteğe bağlı bir düğmeyle ilgili sayfayı açar.
+class _TipCard extends StatelessWidget {
+  const _TipCard({
+    required this.text,
+    required this.actionLabel,
+    required this.onAction,
+    required this.onClose,
+  });
+
+  final String text;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: GameActionBar.height,
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.navy, width: 1.5),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.tips_and_updates_outlined,
+            size: 22,
+            color: AppColors.navy,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                text,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.body(
+                  13,
+                  weight: FontWeight.w500,
+                  color: AppColors.ink,
+                  height: 1.3,
+                ),
+              ),
+            ),
+          ),
+          if (actionLabel != null) ...[
+            const SizedBox(width: 8),
+            Material(
+              color: AppColors.navy,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: onAction,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 58,
+                    minHeight: 44,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Center(
+                      widthFactor: 1,
+                      child: Text(
+                        actionLabel!,
+                        style: AppText.body(
+                          14,
+                          weight: FontWeight.w600,
+                          color: AppColors.onInk,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
           IconButton(
             tooltip: 'Kapat',
             onPressed: onClose,

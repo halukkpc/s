@@ -9,6 +9,7 @@ class HintStep {
     required this.digit,
     required this.reason,
     this.technique,
+    this.support,
   });
 
   final int cell;
@@ -18,6 +19,10 @@ class HintStep {
   /// Hücreyi çözen teknik; yanlış giriş düzeltmesi ya da mantıkla
   /// açıklanamayan ipucunda null.
   final Technique? technique;
+
+  /// Yerleştirmeden önce gereken son eleme tekniği (Pointing, çift…); yoksa
+  /// null. İpucunun asıl öğrettiği teknik budur.
+  final Technique? support;
 }
 
 /// Bir yerleştirmeye ulaşmak için en fazla bu kadar eleme adımı denenir.
@@ -112,6 +117,7 @@ HintStep? _logical(
         digit: step.digit!,
         reason: _reason(step, needed),
         technique: step.technique,
+        support: needed.isEmpty ? null : needed.last.technique,
       );
     }
     Step? elimination;

@@ -11,7 +11,7 @@ import '../reminder/reminder_service.dart';
 import '../settings/settings_controller.dart';
 import '../settings/settings_screen.dart';
 import '../stats/stats_screen.dart';
-import '../tutorial/how_to_play_screen.dart';
+import '../tutorial/play_tutorial_screen.dart';
 
 /// Alt menülü ana iskelet: Oyna · İstatistik · Ayarlar. (Arşiv ana ekrandaki
 /// günlük bulmaca kartıdır.)
@@ -34,7 +34,8 @@ class _MainShellState extends ConsumerState<MainShell> {
     // Arka plandan dönünce tarih ve bildirim izni yeniden okunur (gece yarısı
     // geçmiş ya da izin telefon ayarlarından değişmiş olabilir).
     _lifecycle = AppLifecycleListener(onResume: _refreshOnResume);
-    // İlk açılışta "Nasıl oynanır" bir kez gösterilir.
+    // İlk açılışta oynayarak öğreten öğretici bir kez gösterilir
+    // (sunum hâli Ayarlar › Yardım'da).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // Uygulama bildirimle açıldıysa istek iskelet kurulmadan gelmiş olabilir.
@@ -45,9 +46,9 @@ class _MainShellState extends ConsumerState<MainShell> {
       final prefs = ref.read(sharedPreferencesProvider);
       if (!mounted || (prefs.getBool(_tutorialSeenKey) ?? false)) return;
       prefs.setBool(_tutorialSeenKey, true);
-      Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => const HowToPlayScreen()));
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const PlayTutorialScreen()),
+      );
     });
   }
 

@@ -61,6 +61,7 @@ abstract final class GameStorage {
         'digit': h.digit,
         'reason': h.reason,
         if (h.technique != null) 'technique': h.technique!.name,
+        if (h.support != null) 'support': h.support!.name,
       },
   });
 
@@ -178,14 +179,13 @@ abstract final class GameStorage {
       if (cell < 0 || cell > 80) return null;
       if (givens[cell] != 0 || solution[cell] != digit) return null;
       if (values[cell] == digit) return null; // zaten yazılmış
-      final technique = h['technique'] as String?;
+      final names = Technique.values.asNameMap();
       return HintStep(
         cell: cell,
         digit: digit,
         reason: h['reason'] as String,
-        technique: technique == null
-            ? null
-            : Technique.values.asNameMap()[technique],
+        technique: names[h['technique'] as String?],
+        support: names[h['support'] as String?],
       );
     } catch (_) {
       return null;

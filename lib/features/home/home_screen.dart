@@ -11,6 +11,7 @@ import '../../core/widgets/confirm_dialog.dart';
 import '../../core/widgets/content_column.dart';
 import '../../core/widgets/mini_board.dart';
 import '../archive/daily_records.dart';
+import '../archive/month_sheet.dart';
 import '../game/application/game_controller.dart';
 import '../game/application/game_state.dart';
 import '../game/data/puzzle_repository.dart';
@@ -159,11 +160,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           // olunduğunu söyler, dokununca bugüne döner.
                           _MonthTitle(
                             date: selected,
+                            onOpen: () => _openMonth(
+                              today: today,
+                              selected: selected,
+                              earliest: earliest,
+                              records: records,
+                              inProgress: dailyGame?.session.dailyDate,
+                            ),
                             onToday: isToday
                                 ? null
                                 : () => setState(() => _picked = null),
                           ),
-                          const SizedBox(height: 10),
                           // Hafta şeridi; oklarla önceki haftalara (en çok
                           // [monthsBack] ay) geçilir, gelecek haftaya gidilemez.
                           Row(
@@ -283,6 +290,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ],
       ),
     );
+  }
+
+  /// Ay takvimini açar; bir gün seçilirse kart o güne geçer.
+  Future<void> _openMonth({
+    required DateTime today,
+    required DateTime selected,
+    required DateTime earliest,
+    required Map<String, int> records,
+    DateTime? inProgress,
+  }) async {
+    final picked = await showMonthSheet(
+      context,
+      today: today,
+      selected: selected,
+      earliest: earliest,
+      records: records,
+      inProgress: inProgress,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _picked = TrDate.sameDay(picked, today) ? null : picked);
   }
 
   /// Yarım oyun varsa önce sorar: kaldığı yerden devam mı, yeni oyun mu?
@@ -482,22 +509,60 @@ class _GreetingHeader extends StatelessWidget {
   }
 }
 
-/// Kartın üstündeki ay başlığı ("Aralık 2026"). Geçmiş bir gün seçiliyken
-/// yanında "Bugün" görünür; dokununca bugüne dönülür.
+/// Kartın üstündeki ay başlığı ("Aralık 2026"); dokununca ay takvimi açılır.
+/// Geçmiş bir gün seçiliyken yanında "Bugün" görünür; dokununca bugüne dönülür.
 class _MonthTitle extends StatelessWidget {
-  const _MonthTitle({required this.date, required this.onToday});
+  const _MonthTitle({
+    required this.date,
+    required this.onOpen,
+    required this.onToday,
+  });
 
   final DateTime date;
+  final VoidCallback onOpen;
   final VoidCallback? onToday;
 
   @override
   Widget build(BuildContext context) {
-    final title = Text(
-      '${TrDate.monthName(date.month)} ${date.year}',
-      style: AppText.body(16, weight: FontWeight.w600, color: AppColors.ink),
+    final title = Semantics(
+      button: true,
+      hint: 'Ay takvimini aç',
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            // Simge sağda durduğu için solda da aynı boşluk: yazı ortada kalır.
+            padding: const EdgeInsets.only(left: 30, right: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Dar ekran ve büyük yazıda taşmak yerine küçülür.
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${TrDate.monthName(date.month)} ${date.year}',
+                      maxLines: 1,
+                      style: AppText.body(
+                        16,
+                        weight: FontWeight.w600,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(Icons.expand_more, size: 18, color: AppColors.navy),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
     return SizedBox(
-      height: 32,
+      height: 44,
       child: Stack(
         alignment: Alignment.center,
         children: [

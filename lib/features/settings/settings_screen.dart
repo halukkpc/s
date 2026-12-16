@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/widgets/common.dart';
 import '../reminder/reminder_service.dart';
+import '../techniques/techniques_screen.dart';
 import '../tutorial/how_to_play_screen.dart';
 import 'pages/appearance_settings_page.dart';
 import 'pages/data_settings_page.dart';
@@ -73,6 +74,12 @@ class SettingsScreen extends ConsumerWidget {
                   title: 'Yardım',
                   subtitle: 'Nasıl oynanır, kurallar ve kontroller',
                   onTap: () => open(const HowToPlayScreen()),
+                ),
+                SettingsLinkRow(
+                  icon: Icons.school_outlined,
+                  title: 'Teknikler',
+                  subtitle: 'Çözüm yolları, örnek tahtalarla',
+                  onTap: () => open(const TechniquesScreen()),
                 ),
                 SettingsLinkRow(
                   icon: Icons.storage_outlined,

@@ -103,6 +103,7 @@ void main() {
         expect(back.pendingHint?.digit, hint.digit);
         expect(back.pendingHint?.reason, hint.reason);
         expect(back.pendingHint?.technique, hint.technique);
+        expect(back.pendingHint?.support, hint.support);
       },
     );
 

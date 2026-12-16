@@ -13,8 +13,12 @@ import '../../../core/utils/tr_date.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/content_column.dart';
 import '../../settings/settings_controller.dart';
+import '../../techniques/lesson_progress.dart';
+import '../../../sudoku_core/logic/step.dart' show Technique;
 import '../application/game_controller.dart';
 import '../application/game_state.dart';
+import '../application/game_tips.dart';
+import '../domain/difficulty.dart';
 import '../application/share_text.dart';
 import 'game_launcher.dart';
 import 'widgets/game_action_bar.dart';
@@ -37,8 +41,54 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     // Uygulama arka plana geçince süre dursun.
     _lifecycle = AppLifecycleListener(onInactive: _pause, onHide: _pause);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(gameControllerProvider.notifier).resume();
+      if (!mounted) return;
+      ref.read(gameControllerProvider.notifier).resume();
+      final game = ref.read(gameControllerProvider);
+      if (game != null && game.mistakeLimit != null) {
+        ref.read(gameTipProvider.notifier).show(GameTip.nightmare);
+      }
     });
+  }
+
+  /// Son ilerlemenin (rakam ya da not değişikliği) oyun süresindeki anı.
+  int _lastProgress = 0;
+
+  /// Bu kadar saniye ilerleme olmazsa "Takıldın mı?" ipucu çıkar.
+  static const stuckSeconds = 180;
+
+  /// Oyun ipuçları (bkz. [GameTip]): ilk yanlışta, uzun süre takılınca.
+  /// Oyuncu bir şey yazınca açık ipucu kapanır.
+  void _tips(GameState? prev, GameState? next) {
+    if (next == null) return;
+    final tips = ref.read(gameTipProvider.notifier);
+    if (prev == null || !identical(prev.session, next.session)) {
+      _lastProgress = next.elapsedSeconds;
+      tips.dismiss();
+      return;
+    }
+    if (!listEquals(next.values, prev.values) ||
+        !listEquals(next.notes, prev.notes)) {
+      _lastProgress = next.elapsedSeconds;
+      tips.dismiss();
+    }
+    if (next.mistakes > prev.mistakes &&
+        ref.read(settingsProvider).showErrors &&
+        !next.session.zen) {
+      tips.show(GameTip.firstMistake);
+    }
+    if (next.elapsedSeconds - _lastProgress >= stuckSeconds &&
+        !next.paused &&
+        !next.over &&
+        next.pendingHint == null) {
+      // Orta ve üstünde, kesişim dersi çözülmediyse önce ona yönlendirilir.
+      final intersections =
+          next.puzzle.difficulty.index >= Difficulty.medium.index &&
+          !ref.read(lessonProgressProvider).contains(Technique.pointing) &&
+          !tips.seen(GameTip.stuckIntersections);
+      tips.show(intersections ? GameTip.stuckIntersections : GameTip.stuck);
+      // Diğer takılma ipucu ancak bir süre daha ilerleme olmazsa çıkar.
+      _lastProgress = next.elapsedSeconds;
+    }
   }
 
   @override
@@ -97,6 +147,7 @@ class _GameScreenState extends ConsumerState<GameScreen> {
     });
 
     ref.listen<GameState?>(gameControllerProvider, _haptic);
+    ref.listen<GameState?>(gameControllerProvider, _tips);
 
     final game = ref.watch(gameControllerProvider);
     if (game == null) return const Scaffold();
@@ -123,7 +174,9 @@ class _GameScreenState extends ConsumerState<GameScreen> {
 
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) _pause();
+        if (!didPop) return;
+        _pause();
+        ref.read(gameTipProvider.notifier).dismiss();
       },
       child: landscape ? scaffold : ContentColumn(child: scaffold),
     );
