@@ -69,6 +69,8 @@ class Greeting {
   final String line;
 }
 
+/// Günün bölümüne özgü başlıklar. "Merhaba" gibi saatten bağımsız
+/// selamlar burada yok: "İyi akşamlar" ile aynı yerde dönüşümlü çıkmasın.
 const _titles = {
   DayPart.morning: [
     'Günaydın',
@@ -76,13 +78,8 @@ const _titles = {
     'Güzel bir sabah',
     'Hayırlı sabahlar',
   ],
-  DayPart.afternoon: ['İyi günler', 'Tünaydın', 'Merhaba'],
-  DayPart.evening: [
-    'İyi akşamlar',
-    'Akşamın hayrolsun',
-    'Merhaba',
-    'Keyifli akşamlar',
-  ],
+  DayPart.afternoon: ['İyi günler', 'Tünaydın'],
+  DayPart.evening: ['İyi akşamlar', 'Akşamın hayrolsun', 'Keyifli akşamlar'],
   DayPart.night: [
     'İyi geceler',
     'Selam, gece kuşu',
